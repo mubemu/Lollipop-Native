@@ -4,7 +4,7 @@
 
 **An unofficial ARM64 Android port of Lollipop Chainsaw for Xbox 360, designed around the two screens of the AYN Thor.**
 
-The Xbox 360 game’s PowerPC code is statically recompiled to C++ and built into a local ARM64 module. The launcher installs disc files on microSD, the runtime supplies console services, and a Xenia-derived renderer translates Xbox 360 graphics commands to Vulkan. The lower screen keeps the map and frame controls within reach.
+The Xbox 360 game’s PowerPC code is statically recompiled to C++ and built into a local ARM64 module. The launcher installs game data on microSD. The lower screen keeps the map and frame controls within reach.
 
 **Bring your own game.** First-time setup needs both a supported disc image and a matching ARM64 module built on a Windows PC. The APK imports disc data. It cannot compile the game from an ISO by itself. Game files, the compiled game module, saves and the proprietary frame-generation resource are excluded from this distribution.
 
@@ -22,7 +22,7 @@ Developers can clone this branch or extract the named **Application source** ZIP
 
 [Standalone MubEmu Turnip 360](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/MubEmu-Turnip-360.zip) · [Driver source](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/MubEmu-Turnip-360-Source.zip) · [Brand artwork](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/Lollipop-Native-Branding.zip)
 
-The APK already contains the driver. Download the standalone ZIP for the build process or another compatible host. Its runtime compatibility remains unverified.
+The APK already includes the driver. The standalone ZIP is for building the APK or using the driver in another compatible host.
 
 ## Release status
 
@@ -59,7 +59,14 @@ With [Cocoon configured as Home](https://cocoon-shell.com/news/cocoon-2-1-beta/)
 
 - The fresh profile uses standard anti-aliasing and character detail, film grain and depth of field off, and both the lower display and FPS readout on. Existing valid choices take precedence. **Settings → Reset graphics and frames** restores the release profile.
 - **Frame generation** starts at 30 + LSFG 2× with synced pacing, 25 ms lead, 100% flow, Quality motion, Normal history and trail guard. Generated intermediates do not advance game simulation. The counters measure accepted submissions, not physical scanout. Use native 30 or 60 if fast turns produce trails.
-- **Drivers** offers System and the bundled [MubEmu Turnip 360](MUBEMU_TURNIP_360.md). Automatic selection uses a hardware allowlist. An interrupted custom startup requests System recovery on the next launch. A manually supplied compatible TurnipZ 0.5.0 or Mesa 26.3.3 package can also be selected. No system driver is replaced.
+
+## MubEmu Turnip 360
+
+Lollipop Native includes a custom Vulkan driver based on **Mesa Turnip 26.3.3** for Adreno GPUs. It targets the frequent material changes, animated geometry and short bursts of drawing commands common in Xbox 360 games. The driver reuses pipeline data, groups texture updates and keeps small command lists in preallocated memory.
+
+On the AYN Thor, choose **Drivers → Automatic** to use the bundled driver. Select **Drivers → System** to switch back. The choice applies only to Lollipop Native and leaves Android’s system driver untouched.
+
+[Driver setup and recovery](MUBEMU_TURNIP_360.md) · [Driver architecture](DRIVER_ARCHITECTURE.md)
 
 ## Saves
 
@@ -78,6 +85,6 @@ With [Cocoon configured as Home](https://cocoon-shell.com/news/cocoon-2-1-beta/)
 | [SDL](https://github.com/libsdl-org/SDL), [FFmpeg](https://github.com/wmarti/FFmpeg) and [libmspack](https://www.cabextract.org.uk/libmspack/) | Android platform, audio, media and compression support |
 | [The Barlow Project Authors](https://github.com/jpt/barlow) | Barlow and Barlow Condensed typography |
 
-[Build instructions](BUILDING.md) · [Changelog](CHANGELOG.md) · [Renderer](GRAPHICS_ARCHITECTURE.md) · [Driver](DRIVER_ARCHITECTURE.md) · [Notices and licenses](THIRD_PARTY_NOTICES.md) · [Design](DESIGN_REVIEW.md)
+[Build instructions](BUILDING.md) · [Changelog](CHANGELOG.md) · [Driver](DRIVER_ARCHITECTURE.md) · [Notices and licenses](THIRD_PARTY_NOTICES.md) · [Design](DESIGN_REVIEW.md)
 
 This is an independent fan project. All game rights and trademarks belong to their respective owners. Please keep game downloads, keys, proprietary files and personal saves out of issues. When reporting a problem, include the app version, device, Android version, selected driver and frame mode, and the steps to reproduce it.

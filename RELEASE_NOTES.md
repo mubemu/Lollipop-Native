@@ -9,12 +9,17 @@ This release brings an ARM64 Android launcher, a dual-screen interface and a bun
 - The launcher uses a new spiral icon, wordmark, adaptive and monochrome assets, and consistent controller and touch navigation. **Add to Cocoon** requests a Play shortcut when Cocoon is the Home app.
 - The lower screen has a quieter map, separate original and generated counts, and an FPS toggle. Frame settings are accessible in play.
 - Local saves, temporary sessions, file and Xendroid import, ZIP and SAV export, backup restoration and interrupted-import recovery share one interface.
-- The Vulkan backend reduces repeated state work. The default custom driver, MubEmu Turnip 360, is bundled for selected devices. System remains available for recovery.
 - The fresh graphics profile targets 720p at 30 game FPS plus one generated intermediate per frame interval when eligible. Native 60 and 540p remain selectable. Valid existing settings can override defaults.
+
+## MubEmu Turnip 360
+
+Lollipop Native includes a custom Vulkan driver based on **Mesa Turnip 26.3.3** for Adreno GPUs. It targets the frequent material changes, animated geometry and short bursts of drawing commands common in Xbox 360 games. The driver reuses pipeline data, groups texture updates and keeps small command lists in preallocated memory.
+
+On the AYN Thor, choose **Drivers → Automatic** to use the bundled driver. Select **Drivers → System** to switch back. The choice applies only to Lollipop Native and leaves Android’s system driver untouched.
 
 ## Startup tips
 
-Choose **System** if a custom driver fails to start. If you change the in-game rate and motion still follows the previous limit, relaunch the game to apply the new timing settings.
+If you change the in-game rate and motion still follows the previous limit, relaunch the game to apply the new timing settings.
 
 ## Files
 
