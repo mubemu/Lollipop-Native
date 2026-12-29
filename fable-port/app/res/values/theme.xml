@@ -1,0 +1,10 @@
+<resources>
+    <style name="Lollipop" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#201620</item>
+        <item name="android:colorAccent">#FF3976</item>
+        <item name="android:windowSplashScreenBackground">#201620</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimationDuration">155</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

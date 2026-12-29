@@ -1,63 +1,71 @@
-<p align="center">
-  <img src="docs/lollipop-native.png" width="580" alt="Lollipop Native">
-</p>
+<p align="center"><img src="UI-previews/github-logo.png" width="470" alt="Lollipop Native"></p>
 
-# Lollipop Native
+# Lollipop Native 1.0.0
 
-**Lollipop Chainsaw on Android, built around the two screens of the AYN Thor.**
+**An unofficial ARM64 Android port of Lollipop Chainsaw for Xbox 360, designed around the two screens of the AYN Thor.**
 
-The original Xbox 360 game’s PowerPC code is statically recompiled to C++ and built for ARM64. The game runs as a native Android process. A modified ReXGlue runtime handles console services and translates Xbox 360 graphics commands to Vulkan.
+The Xbox 360 game’s PowerPC code is statically recompiled to C++ and built into a local ARM64 module. The launcher installs disc files on microSD, the runtime supplies console services, and a Xenia-derived renderer translates Xbox 360 graphics commands to Vulkan. The lower screen keeps the map and frame controls within reach.
 
-**Version 1.0.0 · Project announcement**  
-This page previews the Android port. The downloadable GitHub snapshot contains this write-up and original interface artwork. Game files, the recompiled game module and proprietary frame-generation data are excluded.
+**Bring your own game.** First-time setup needs both a supported disc image and a matching ARM64 module built on a Windows PC. The APK imports disc data. It cannot compile the game from an ISO by itself. Game files, the compiled game module, saves and the proprietary frame-generation resource are excluded from this distribution.
 
-<p>
-  <img src="docs/main.png" width="49%" alt="Lollipop Native launcher with Play game selected">
-  <img src="docs/frames.png" width="49%" alt="Frame generation controls showing the 30 plus 2× target">
-</p>
+<p><img src="UI-previews/main.png" width="49%" alt="Main menu with Play game selected"> <img src="UI-previews/frames.png" width="49%" alt="Frame generation options"></p>
 
-*All images show the Android interface rendered with synthetic data. The numbers in the menus are settings and targets.*
+*These are Android interface previews rendered with synthetic data. Status indicators and FPS values in the previews are illustrative.*
 
-## Status
+## Downloads
 
-| | 1.0.0 |
+**[Signed Android APK](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/Lollipop-Native-1.0.0-arm64.apk)** · [Application source](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/Lollipop-Native-1.0.0-Source.zip) · [Dependency sources](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/Lollipop-Native-1.0.0-Dependencies.zip) · [SHA-256 checksums](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/SHA256SUMS.txt)
+
+**First installation requires a Windows PC.** Follow [the build guide](BUILDING.md) to prepare your own game module. The signed APK checks its size and SHA-256. If your module differs from the [reference build](BUILDING.md#integrity-and-private-inputs), build and sign your own matching APK. Keep your signing key for future updates.
+
+Developers can clone this branch or extract the named **Application source** ZIP, then extract **Dependency sources** inside the project root. Use these named files for the build. GitHub’s automatically generated tag archives predate the source upload.
+
+[Standalone MubEmu Turnip 360](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/MubEmu-Turnip-360.zip) · [Driver source](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/MubEmu-Turnip-360-Source.zip) · [Brand artwork](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/Lollipop-Native-Branding.zip)
+
+The APK already contains the driver. Download the standalone ZIP for the build process or another compatible host. Its runtime compatibility remains unverified.
+
+## Release status
+
+| Item | 1.0.0 |
 | --- | --- |
-| Hardware target | AYN Thor · Snapdragon 8 Gen 2 · Adreno 740 |
-| Platform | ARM64 Android 12 or newer, Vulkan and microSD |
-| Resolution | 1280 × 720 by default, 960 × 540 optional |
-| Rate options | Native 30, native 60 and optional 2× frame generation |
-| Static recompilation | 51,102 local entries and 283 imported services mapped |
-| Verified | Signed in-place installation on a Thor, matching APK and module hashes, 28 isolated UI tests |
-| Pending hardware verification | Gameplay, visual accuracy, frame pacing, heat, driver compatibility and Cocoon pinning |
+| Platform | ARM64 Android 12 or later, Vulkan, removable microSD |
+| Main hardware target | AYN Thor with Adreno 740 |
+| Game code | 51,102 local entries and 283 imported services mapped in the reviewed executable |
+| Graphics | 1280 × 720 by default, optional 960 × 540 |
+| Presentation | 30 game FPS with optional 2× generation targeting 60 submissions per second. Native 30 and native 60 are also available. |
+| Still unverified | Gameplay, actual FPS, picture quality, input latency, thermals, driver compatibility and shortcut pinning on hardware |
 
-**60 FPS is a target.** The default profile aims for 30 game frames per second plus one intermediate image between consecutive frames. Native 60 is a separate option. There is no gameplay benchmark for this release. The mapping count is a build result and does not indicate a percentage of game compatibility.
+The mapping count measures entries in the static build. It does not establish a percentage of game completion or compatibility. See the [release notes](RELEASE_NOTES.md) and [technical report](ENGINEERING_VERIFICATION.md).
 
-## Two screens, two jobs
+## Install or update
 
-The main display keeps the game in landscape. The lower display carries the map, nearby coins and zombies, health and gauge controls, and an optional FPS readout. The frame panel separates original game frames from generated submissions.
+1. **Back up existing progress** in **Saves → Export backup**. Keep the ZIP outside the app folder. Removing the app can delete its private data and files on the card.
+2. **Prepare the matching pair.** Existing installations need the updated module for this APK. For a new build, follow [Building on Windows](BUILDING.md) with your own compatible USA or Europe Xbox 360 disc image. The launcher checks the executable and module digests. A different local build may need its own APK and signing identity.
+3. **Install the APK** and place the matching module on microSD at `Android/data/io.candy.fableport/files/LollipopNative/arm64/liblollipop.so`. Use the card’s app-specific folder. A general ROMs directory can hold the installer but is not the game directory.
+4. **Choose Set up game** and select the supported ISO. Keep the card inserted. If setup pauses, select the same file to resume. An existing verified installation can go straight to **Play game**.
+5. For optional 2× interpolation, place a supported `Lossless.dll` from your own [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) installation beside `liblollipop.so`. Missing or incompatible data leaves native presentation available.
 
-<p>
-  <img src="docs/companion.png" width="43%" alt="Lower-screen preview with map, coins, zombies and frame settings">
-  <img src="docs/lower-menu.png" width="43%" alt="Companion screen while the main menu is open">
-</p>
+The APK uses `io.candy.fableport` to preserve updates. Installing a self-signed APK over another signer will fail. Export progress before changing installation identity.
 
-- **Cocoon** · With [Cocoon](https://cocoon-shell.com/news/cocoon-2-1-beta/) set as Home, select **Add to Cocoon** from the launcher. Accept the Android pin request if prompted, or check the launcher’s Android shortcuts list. The shortcut goes to Play after the usual file and recovery checks.
-- **Saves** · Keep persistent progress or start a temporary session. Import a SAV, a ZIP or an accessible Xendroid export. Export a backup before changing installations.
-- **Frame controls** · Adjust pacing, present lead, optical flow scale, motion quality, history and trail guard. The lower display and handheld Back action open quick settings when the hardware passes that input through.
+## Controls and Cocoon
 
-## What changed in the renderer
+Use the D-pad or left stick to navigate, **A** to select and **B** to go back. In game, open the frame panel using the lower-screen shortcut or Back if the handheld passes it through. Some firmware reserves shortcut keys.
 
-Repeated constant uploads can keep an existing GPU buffer when the data is identical. The runtime also reuses verified attachment ownership information, reduces redundant descriptor binding, and groups work when saving shader pairs. Compatible cached pipeline descriptions can carry forward from the preceding build. Newly encountered scenes can still require new pipelines.
+With [Cocoon configured as Home](https://cocoon-shell.com/news/cocoon-2-1-beta/), choose **Add to Cocoon** on the main menu. Confirm the pin request if shown. If direct pinning is unavailable, check Cocoon’s Android shortcuts list. The Play shortcut still checks game files and driver recovery. It does not change your default launcher.
 
-The bundled **MubEmu Turnip 360** driver builds on [Mesa Turnip 26.3.3](https://docs.mesa3d.org/relnotes/26.3.3.html). It moves repeated program-state work out of pipeline binding, changes how vertex buffers and descriptor updates are recorded, and reduces temporary allocation for short submissions. The driver receives Vulkan work from the translator. It has been cross-compiled and statically inspected only. The System driver remains available.
+<p><img src="UI-previews/active-1240x1080.png" width="43%" alt="Lower-screen map with sample contacts and status"> <img src="UI-previews/scene-menu-1240x1080.png" width="43%" alt="Lower display in the launcher"></p>
 
-## What setup requires
+## Graphics and frame timing
 
-Bring a supported USA or European Xbox 360 disc image that you own. A Windows PC prepares the matching ARM64 module. The Android launcher installs the game data from the ISO onto microSD and checks that the module matches the application. The APK alone cannot perform the PC compilation step.
+- The fresh profile uses standard anti-aliasing and character detail, film grain and depth of field off, and both the lower display and FPS readout on. Existing valid choices take precedence. **Settings → Reset graphics and frames** restores the release profile.
+- **Frame generation** starts at 30 + LSFG 2× with synced pacing, 25 ms lead, 100% flow, Quality motion, Normal history and trail guard. Generated intermediates do not advance game simulation. The counters measure accepted submissions, not physical scanout. Use native 30 or 60 if fast turns produce trails.
+- **Drivers** offers System and the bundled [MubEmu Turnip 360](MUBEMU_TURNIP_360.md). Automatic selection uses a hardware allowlist. An interrupted custom startup requests System recovery on the next launch. A manually supplied compatible TurnipZ 0.5.0 or Mesa 26.3.3 package can also be selected. No system driver is replaced.
 
-Optional interpolation needs compatible data from your own copy of [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/). Native presentation is available without it.
+## Saves
 
-## Credits and references
+**Local save** keeps progress on the device. **Temporary session** leaves the local slot untouched. Import a single `AshGame.sav`, a ZIP with one matching save, or an accessible exported Xendroid folder. The microSD fallback reads `LollipopNative/saves/Xendroid.zip`. Android may hide another app’s private directory, so export a copy first. Check the proposed replacement before confirming. Use **Restore previous save** to undo an import, or **Resume import** and **Discard import** after an interruption.
+
+## Credits and development
 
 | Project | How it contributed |
 | --- | --- |
@@ -70,4 +78,6 @@ Optional interpolation needs compatible data from your own copy of [Lossless Sca
 | [SDL](https://github.com/libsdl-org/SDL), [FFmpeg](https://github.com/wmarti/FFmpeg) and [libmspack](https://www.cabextract.org.uk/libmspack/) | Android platform, audio, media and compression support |
 | [The Barlow Project Authors](https://github.com/jpt/barlow) | Barlow and Barlow Condensed typography |
 
-Lollipop Native is an independent fan project. All game rights and trademarks belong to their respective owners. Please keep game downloads, proprietary files and personal saves out of the repository.
+[Build instructions](BUILDING.md) · [Changelog](CHANGELOG.md) · [Renderer](GRAPHICS_ARCHITECTURE.md) · [Driver](DRIVER_ARCHITECTURE.md) · [Notices and licenses](THIRD_PARTY_NOTICES.md) · [Design](DESIGN_REVIEW.md)
+
+This is an independent fan project. All game rights and trademarks belong to their respective owners. Please keep game downloads, keys, proprietary files and personal saves out of issues. When reporting a problem, include the app version, device, Android version, selected driver and frame mode, and the steps to reproduce it.

@@ -1,0 +1,178 @@
+#version 450
+// A workgroup owns one 32 x 16 tile. Motion is half of the displacement from
+// previous to current. A pixel p at the midpoint samples previous[p-d], current[p+d].
+layout(local_size_x=128,local_size_y=1,local_size_z=1) in;
+layout(set=0,binding=0,rgba8) uniform readonly image2D previousFrame;
+layout(set=0,binding=1,rgba8) uniform readonly image2D currentFrame;
+layout(set=0,binding=4,std430) writeonly buffer Motion {
+    ivec4 tile[];
+};
+shared ivec2 linePair[192];
+shared int candidates[128];
+shared int bestGroup[16];
+shared int motionX;
+shared int vCost[128];
+
+ivec2 lumaPair(ivec2 p, ivec2 q) {
+    const vec3 scale=vec3(76.5,153.,25.5);
+    return ivec2(dot(imageLoad(previousFrame,p).rgb,scale)+0.5,
+                 dot(imageLoad(currentFrame,q).rgb,scale)+0.5);
+}
+// The (0,0) boundary tile cannot cast a motion vote. Use its workgroup to
+// determine whether the small foreground search is valid for this pair.
+// Compare the spatial distribution of color contrast, independent of hue,
+// across a normalized region, before any repair is attempted.
+// The boundary workgroup never executes the line matcher. Its eight sums
+// share that scratch. Each half reduction preserves the original add order.
+void savePartial(int i, vec4 f, vec4 g) {
+    linePair[i]=floatBitsToInt(f.xy);
+    linePair[64+i]=floatBitsToInt(f.zw);
+    linePair[128+i]=floatBitsToInt(g.xy);
+    vCost[i]=floatBitsToInt(g.z);
+    vCost[64+i]=floatBitsToInt(g.w);
+}
+void addPartial(int i, inout vec4 f, inout vec4 g) {
+    f+=intBitsToFloat(ivec4(linePair[i],linePair[64+i]));
+    g+=intBitsToFloat(ivec4(linePair[128+i],vCost[i],vCost[64+i]));
+}
+float spread(vec3 v) {return max(v.x,max(v.y,v.z))-min(v.x,min(v.y,v.z));}
+void matchSubject(int lane,ivec2 size) {
+    vec4 f=vec4(0),g=vec4(0);
+    int darkChanges=0;
+    for(int k=lane;k<1024;k+=128) {
+        ivec2 ref=ivec2(592+(k&31)*3,240+(k>>5)*8);
+        ivec2 p=(ref*size)/ivec2(1280,720);
+        vec3 a=imageLoad(previousFrame,p).rgb;
+        vec3 b=imageLoad(currentFrame,p).rgb;
+        // A foreground object crossing the camera can obscure the entire
+        // subject. Do not bring a dark occluder forward by half a frame.
+        bool darkA=max(a.x,max(a.y,a.z))<.08;
+        bool darkB=max(b.x,max(b.y,b.z))<.08;
+        darkChanges+=int(darkA!=darkB);
+        float x=spread(a),y=spread(b);
+        vec3 d=abs(a-b);
+        f+=vec4(x,y,x*x,y*y);
+        g+=vec4(x*y,min(x,y),max(x,y),max(d.x,max(d.y,d.z)));
+    }
+    // Compare the foreground change with material on either side. In a
+    // fast attack the center can move far while both sides remain quiet.
+    ivec2 side=ivec2(440+(lane&3)*25+((lane&4)!=0?300:0),250+16*(lane>>3));
+    side=(side*size)/ivec2(1280,720);
+    vec3 delta=abs(imageLoad(previousFrame,side).rgb-imageLoad(currentFrame,side).rgb);
+    // The side sum fits in 15 bits, and the occupancy count in 11.
+    candidates[lane]=(darkChanges<<16)+int(round(max(delta.x,max(delta.y,delta.z))*255.));
+    if(lane>=64)savePartial(lane-64,f,g);
+    barrier();
+    if(lane<64) {
+        addPartial(lane,f,g);
+        candidates[lane]+=candidates[lane+64];
+        savePartial(lane,f,g);
+    }
+    barrier();
+    for(int n=32;n>0;n>>=1) {
+        if(lane<n) {
+            addPartial(lane+n,f,g);
+            candidates[lane]+=candidates[lane+n];
+            savePartial(lane,f,g);
+        }
+        barrier();
+    }
+    if(lane==0) {
+        f*=1./1024.;
+        g*=1./1024.;
+        vec2 variance=max(vec2(0),f.zw-f.xy*f.xy);
+        float corr=(g.x-f.x*f.y)*inversesqrt(max(1e-8,variance.x*variance.y));
+        float overlap=g.y/max(g.z,.015);
+        float score=.5*(clamp(corr,-1.,1.)+overlap);
+        // On a large pose change, the same road pixel can be visible in
+        // both originals even though a moving limb crosses it at the midpoint.
+        // Limit the correction to pairs with reliable foreground support.
+        float sideDelta=float(candidates[0]&65535)/(128.*255.);
+        bool localized=g.w>max(.145,5.*sideDelta) && g.z>.11;
+        bool abrupt=score<(localized?.45:.313) && overlap<.50 &&
+                    g.w>.115 && g.z>.075 && max(variance.x,variance.y)>.0025;
+        float weight=max(smoothstep(.34,.64,score),1.-smoothstep(.030,.066,g.w));
+        if((candidates[0]>>16)>384){abrupt=false;weight=0.;}
+        // Zero displacement and cost 255 make this a permanently invalid tile.
+        tile[0]=ivec4(0,0,abrupt?-1:int(round(weight*4096.)),255);
+    }
+}
+void main() {
+    ivec2 size=imageSize(currentFrame);
+    ivec2 block=ivec2(gl_WorkGroupID.xy);
+    int index=block.y*((size.x+31)/32)+block.x;
+    ivec2 c=block*ivec2(32,16)+ivec2(16,8);
+    int i=int(gl_LocalInvocationIndex);
+    if(index==0){matchSubject(i,size);return;}
+    int edge=min(c.x,size.x-1-c.x);
+    if (edge<32 || c.y<7 || c.y+7>=size.y) {
+        if (i==0) tile[index]=ivec4(0,0,0,255);
+        return;
+    }
+    // Pool three short scanlines before correlation. Two input reads per pixel
+    // per row are shared by all 128 shifts. This avoids divergent image fetches.
+    for(int j=i;j<192;j+=128) {
+        ivec2 p=ivec2(clamp(c.x+j-96,0,size.x-1),c.y);
+        ivec2 y=ivec2(0,4);
+        linePair[j]=(lumaPair(p-y,p-y)+lumaPair(p,p)+lumaPair(p+y,p+y)+1)/3;
+    }
+    barrier();
+    int d=i-64;
+    int score=0;
+    for(int j=64;j<128;j+=2)
+        score+=min(40,abs(linePair[j-d].x-linePair[j+d].y));
+    if (abs(d)>edge-32) score=2047;
+    candidates[i]=(score<<15)+(abs(d)<<8)+i;
+    barrier();
+    if (i<16) {
+        int value=2147483647;
+        for (int j=0;j<8;++j) value=min(value,candidates[8*i+j]);
+        bestGroup[i]=value;
+    }
+    barrier();
+    if (i==0) {
+        int value=bestGroup[0];
+        for(int j=1;j<16;++j) value=min(value,bestGroup[j]);
+        motionX=(value&255)-64;
+    }
+    barrier();
+    int dx=motionX;
+    if (abs(dx)<4) {
+        if (i==0) tile[index]=ivec4(dx,0,0,((candidates[dx+64]>>15)+16)>>5);
+        return;
+    }
+    // Find an independent match, then refine the vertical shift with 16 probes.
+    if (i<16) {
+        int value=2047;
+        for(int j=0;j<8;++j) {
+            int h=8*i+j;
+            if(abs(h-64-dx)>6) value=min(value,candidates[h]>>15);
+        }
+        bestGroup[i]=value;
+    }
+    if(i<112) {
+        int k=i&15;
+        ivec2 p=c+ivec2(2*k-15,((k&3)*2)-3);
+        ivec2 v=ivec2(dx,(i>>4)-3);
+        ivec2 lum=lumaPair(p-v,p+v);
+        vCost[i]=min(40,abs(lum.x-lum.y));
+    }
+    barrier();
+    if(i<7) {
+        int value=0;
+        for(int j=0;j<16;++j) value+=vCost[i*16+j];
+        vCost[112+i]=value+16*abs(i-3);
+    }
+    barrier();
+    if(i==0) {
+        int best=candidates[dx+64]>>15;
+        int still=candidates[64]>>15;
+        int second=bestGroup[0];
+        for(int j=1;j<16;++j) second=min(second,bestGroup[j]);
+        int vy=3;
+        for(int j=0;j<7;++j)
+            if(vCost[112+j]<vCost[112+vy]) vy=j;
+        int confidence=132*(still-best)/(still+24)+min(123,2*(second-best));
+        tile[index]=ivec4(dx,vy-3,confidence,(best+16)>>5);
+    }
+}

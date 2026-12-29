@@ -1,0 +1,121 @@
+--- a/ext/lsfg-vk/lsfg-vk-common/src/vulkan/vulkan.cpp
++++ b/ext/lsfg-vk/lsfg-vk-common/src/vulkan/vulkan.cpp
+@@ -9,7 +9,7 @@
+ #include <cstddef>
+ #include <cstdint>
+ #include <filesystem>
+-#include <fstream>
++#include "lsfg_store.h"
+ #include <ios>
+ #include <optional>
+ #include <string>
+@@ -267,43 +267,12 @@
+         );
+     }
+ 
+-    /// try to read the pipeline cache from file
+-    void readCacheFile(const std::filesystem::path& cachefile, std::vector<uint8_t>& data) {
+-        std::ifstream file(cachefile, std::ios::binary | std::ios::ate);
+-        if (!file.is_open())
+-            return;
+-
+-        const std::streamsize size = static_cast<std::streamsize>(file.tellg());
+-        data = std::vector<uint8_t>(static_cast<size_t>(size));
+-
+-        file.seekg(0, std::ios::beg);
+-        if (!file.read(reinterpret_cast<char*>(data.data()), size))
+-            return;
+-    }
+-
+-    /// create a pipeline cache
++    /// Only validated application cache data may be offered to Vulkan.
+     ls::owned_ptr<VkPipelineCache> createPipelineCache(
+             const VulkanDeviceFuncs& fd, VkDevice device,
+-            const std::optional<std::filesystem::path>& cachefile) {
++            const thor_lsfg_store::Target& target) {
+         VkPipelineCache handle{};
+-
+-        std::vector<uint8_t> cache{};
+-        if (cachefile && std::filesystem::exists(*cachefile))
+-            readCacheFile(*cachefile, cache);
+-
+-        VkPipelineCacheCreateInfo pipelineCacheInfo{
+-            .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO,
+-            .initialDataSize = cache.size(),
+-            .pInitialData = cache.data()
+-        };
+-        auto res = fd.CreatePipelineCache(device, &pipelineCacheInfo, VK_NULL_HANDLE, &handle);
+-        if (res != VK_SUCCESS && !cache.empty()) {
+-            // Driver/package changes can invalidate an on-disk cache. Retry
+-            // empty instead of making frame generation permanently fail.
+-            pipelineCacheInfo.initialDataSize = 0;
+-            pipelineCacheInfo.pInitialData = nullptr;
+-            res = fd.CreatePipelineCache(device, &pipelineCacheInfo, VK_NULL_HANDLE, &handle);
+-        }
++        auto res = thor_lsfg_store::Open(target, device, fd.CreatePipelineCache, handle);
+         if (res != VK_SUCCESS)
+             throw ls::vulkan_error(res, "vkCreatePipelineCache() failed");
+ 
+@@ -477,7 +446,8 @@
+         this->queueFamilyIdx
+     )),
+     pipelineCache(createPipelineCache(this->device_funcs,
+-        *this->device, cachefile
++        *this->device, thor_lsfg_store::Identify(cachefile,
++            this->instance_funcs.GetPhysicalDeviceProperties2, this->phys_dev, this->fp16)
+     )),
+     cachefile(cachefile) {
+ }
+@@ -505,7 +475,8 @@
+         this->queueFamilyIdx
+     )),
+     pipelineCache(createPipelineCache(this->device_funcs,
+-        *this->device, cachefile
++        *this->device, thor_lsfg_store::Identify(cachefile,
++            this->instance_funcs.GetPhysicalDeviceProperties2, this->phys_dev, this->fp16)
+     )),
+     cachefile(cachefile) {
+ }
+@@ -528,37 +499,8 @@
+ }
+ 
+ void Vulkan::persistPipelineCache() const noexcept {
+-    if (!this->cachefile)
+-        return;
+-
+-    size_t cacheSize{};
+-    auto res = this->device_funcs.GetPipelineCacheData(*this->device,
+-        *this->pipelineCache,
+-        &cacheSize, nullptr);
+-    if (res != VK_SUCCESS)
+-        return;
+-
+-    std::vector<uint8_t> cacheData(cacheSize);
+-    res = this->device_funcs.GetPipelineCacheData(*this->device,
+-        *this->pipelineCache,
+-        &cacheSize, cacheData.data());
+-    if (res != VK_SUCCESS)
+-        return;
+-
+-    const auto parent = this->cachefile->parent_path();
+-    if (!parent.empty()) {
+-        std::error_code error;
+-        std::filesystem::create_directories(parent, error);
+-        if (error)
+-            return;
+-    }
+-
+-    std::ofstream file(*this->cachefile, std::ios::binary | std::ios::trunc);
+-    if (!file.is_open())
+-        return;
+-
+-    file.write(reinterpret_cast<const char*>(cacheData.data()),
+-        static_cast<std::streamsize>(cacheData.size()));
+-    if (!file.good())
+-        return;
+-}
++    const auto target = thor_lsfg_store::Identify(this->cachefile,
++        this->instance_funcs.GetPhysicalDeviceProperties2, this->phys_dev, this->fp16);
++    thor_lsfg_store::Save(target, *this->device, *this->pipelineCache,
++        this->device_funcs.GetPipelineCacheData);
++}

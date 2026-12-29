@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.ttf binary
+*.png binary
+*.patch text eol=lf
+
+# Preserve upstream, compiler input and evidence bytes exactly as released.
+/notices/NOTICE.txt -text
+/source/desktop_generator/generator_pins.py -text
+/source/desktop_generator/provenance.json -text
+/source/gct/LICENSE -text
+/source/title/src/combat_timing.cpp -text
+/verification/apk-inspection.json -text

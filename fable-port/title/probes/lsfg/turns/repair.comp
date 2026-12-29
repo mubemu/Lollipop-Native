@@ -1,0 +1,332 @@
+#version 450
+// Both original images remain immutable. Replace a deviating midpoint only
+// where the two temporal references independently support the same detail.
+layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+layout(set=0,binding=0,rgba8) uniform readonly image2D previousFrame;
+layout(set=0,binding=1,rgba8) uniform readonly image2D currentFrame;
+layout(set=0,binding=2,rgba8) uniform readonly image2D midpoint;
+layout(set=0,binding=3,rgba8) uniform writeonly image2D repaired;
+layout(set=0,binding=4,std430) readonly buffer Motion {ivec4 tile[];};
+
+float peak(vec3 c){return max(c.r,max(c.g,c.b));}
+float distanceRGB(vec3 a,vec3 b){return peak(abs(a-b));}
+vec3 ycc(vec3 rgb){return vec3(dot(rgb,vec3(.25,.50,.25)),rgb.r-rgb.b,rgb.g-.5*(rgb.r+rgb.b));}
+vec3 fromYcc(vec3 c){
+    float rb=c.x-0.5*c.z;
+    return vec3(rb+.5*c.y,c.x+.5*c.z,rb-.5*c.y);
+}
+vec3 oldAt(ivec2 p){return imageLoad(previousFrame,p).rgb;}
+vec3 newAt(ivec2 p){return imageLoad(currentFrame,p).rgb;}
+// All pixels in an 8x8 group interpolate the same four 32x16 cell centers.
+// Coordinates outside the image are invalid, never border-replicated votes.
+shared vec4 bgCell[4];
+ivec4 bgRead(ivec2 cell,ivec2 count) {
+    if(any(lessThan(cell,ivec2(0)))||any(greaterThanEqual(cell,count)))return ivec4(0);
+    return tile[cell.y*count.x+cell.x];
+}
+bool bgOk(ivec4 t) {
+    return abs(t.x)>=8 && abs(t.x)<64 && t.z>=60 && t.w<=12;
+}
+bool bgTwin(ivec4 a,ivec4 b) {
+    return bgOk(a)&&bgOk(b)&&abs(a.x-b.x)<=4;
+}
+vec4 bgSample(ivec2 cell,ivec2 count) {
+    ivec4 t=bgRead(cell,count);
+    ivec4 a=bgRead(cell-ivec2(0,1),count);
+    ivec4 b=bgRead(cell+ivec2(0,1),count);
+    // Close a single inconsistent cell only between independent matches.
+    if(bgTwin(a,b)&&abs(a.x-b.x)<=2&&min(a.z,b.z)>=100&&!bgTwin(a,t)&&!bgTwin(b,t))
+        t=(a+b)/2;
+    if(!bgOk(t)||(!bgTwin(t,a)&&!bgTwin(t,b)))return vec4(0);
+    int n=0;int conf=t.z;
+    if(bgTwin(t,a)){++n;conf=max(conf,min(a.z,151));}
+    if(bgTwin(t,b)){++n;conf=max(conf,min(b.z,151));}
+    const ivec2 offsets[4]=ivec2[4](ivec2(0,-3),ivec2(0,3),ivec2(0,-2),ivec2(0,2));
+    for(int k=0;k<4;k++){
+        ivec4 u=bgRead(cell+offsets[k],count);
+        if(bgTwin(t,u)){
+            n++;
+            conf=max(conf,min(u.z,151));
+        }
+    }
+    float value=smoothstep(70.,152.,float(conf))*(1.-smoothstep(8.,13.,float(t.w)));
+    if(n<3||abs(t.y)>1)value=0.;
+    if(n<4 && (!bgTwin(t,a)||!bgTwin(t,b)))value*=.18;
+    return vec4(vec2(t.xy),value,float(n));
+}
+void motionForGroup(ivec2 p,ivec2 size){
+    ivec2 count=(size+ivec2(31,15))/ivec2(32,16);
+    ivec2 base=(p+ivec2(16,8))/ivec2(32,16)-1;
+    int i=int(gl_LocalInvocationIndex);
+    if(i<4)bgCell[i]=bgSample(base+ivec2(i&1,i>>1),count);
+}
+float bgBox(vec2 p,vec2 center,vec2 extent,vec2 feather) {
+    vec2 r=(abs(p-center)-extent)/feather;
+    return smoothstep(0.,1.,max(r.x,r.y));
+}
+float bgSafe(vec2 uv,vec2 padding) {
+    // Avoid static overlay pixels as well as background taps landing on them.
+    float z=bgBox(uv,vec2(.212,.145),vec2(.145,.066)+padding,vec2(.029,.046));
+    z*=bgBox(uv,vec2(.801,.127),vec2(.127,.078)+padding,vec2(.031,.042));
+    z*=bgBox(uv,vec2(.141,.83),vec2(.077,.082)+padding,vec2(.04,.05));
+    z*=bgBox(uv,vec2(.878,.844),vec2(.049,.088)+padding,vec2(.04,.05));
+    z*=bgBox(uv,vec2(.5,.53),vec2(.071,.203)+padding,vec2(.043,.044));
+    return z;
+}
+vec3 backgroundGuard(ivec2 p,ivec2 size,vec3 raw,vec3 m,float keep) {
+    vec2 f=fract((vec2(p)+0.5)/vec2(32.,16.)+0.5);
+    vec4 weight=vec4(1.-f.x,f.x,1.-f.x,f.x)*vec4(1.-f.y,1.-f.y,f.y,f.y);
+    float best=0.;float base=0.;
+    for(int i=0;i<4;i++) {
+        weight[i]*=bgCell[i].z;
+        if(weight[i]>best){base=bgCell[i].x;best=weight[i];}
+    }
+    if(best<.025)return m;
+    vec2 motion=vec2(0);float support=0.;
+    for(int i=0;i<4;i++) {
+        if(abs(bgCell[i].x-base)>4.)continue;
+        motion+=weight[i]*bgCell[i].xy;
+        support+=weight[i];
+    }
+    if(support<.14)return m;
+    ivec2 v=ivec2(round(motion/support));
+    ivec2 edge=min(p,size-1-p);
+    if(any(lessThan(edge,abs(v))))return m;
+    vec2 inv=1./vec2(size);
+    vec2 uv=(vec2(p)+.5)*inv;
+    vec2 d=vec2(v)*inv;
+    float safe=bgSafe(uv,abs(d));
+    if(safe<.02 && (support<.18||distanceRGB(m,raw)<.01))return m;
+    vec3 a=oldAt(p-v),b=newAt(p+v);
+    float spread=distanceRGB(a,b);
+    vec3 ref=.5*(a+b);
+    float delta=distanceRGB(raw,ref);
+    // The existing midpoint may already be a correctly aligned backdrop passing
+    // behind the actor. Avoid applying the small-shift correction in that case.
+    float aligned=(1.-smoothstep(.004,.018,spread))*(1.-smoothstep(.003,.015,delta));
+    m=mix(m,raw,aligned*smoothstep(.44,.85,support)*(1.-smoothstep(.08,.70,keep)));
+    float trust=safe*smoothstep(.14,.67,support)*
+        (1.-smoothstep(.046,.162,spread))*smoothstep(.015,.07,delta);
+    // A coherent moving background can pass over coincident unwarped colors.
+    // Outside of the known foreground, keep is weak evidence for staying put.
+    return mix(m,ref,trust*(1.-.12*keep));
+}
+
+
+// Eight-pixel neighborhoods use an independent, small-displacement motion
+// match. At a moving silhouette, the much larger background displacement
+// should not drag a strand of hair or a weapon into a second position.
+shared uint prevPatch[256];
+shared uint nextPatch[256];
+shared uint scores[64];
+shared ivec2 smallShift;
+shared float reliability;
+shared uint localChroma[64];
+shared float preserveMotion;
+
+float movingColor(vec3 c){
+    float v=max(max(1.5*(c.r-c.g),c.b-c.g),.80*(c.r-c.b));
+    return smoothstep(30./255.,90./255.,v);
+}
+
+vec3 ldr(uint v){return unpackUnorm4x8(v).rgb;}
+float cost(uint a,uint b){
+    vec3 z=abs(ldr(a)-ldr(b));
+    return min(0.175,dot(z,vec3(.30,.52,.18)));
+}
+vec3 halfSample(int pos,ivec2 shift,bool next){
+    ivec2 base=shift>>1;
+    ivec2 remainder=shift&ivec2(1);
+    int offset=pos+base.x+16*base.y;
+    int dx=remainder.x,dy=16*remainder.y;
+    if(next){
+        return 0.25*(ldr(nextPatch[offset])+ldr(nextPatch[offset+dx])+
+                     ldr(nextPatch[offset+dy])+ldr(nextPatch[offset+dx+dy]));
+    }
+    return 0.25*(ldr(prevPatch[offset])+ldr(prevPatch[offset+dx])+
+                 ldr(prevPatch[offset+dy])+ldr(prevPatch[offset+dx+dy]));
+}
+ivec2 shiftOf(int k){return ivec2(k%7-3,k/7-3);}
+void foreground(ivec2 first){
+    int i=int(gl_LocalInvocationIndex);
+    // The same GPU workgroup checks whether colored foreground detail still
+    // overlaps. Center the probes between the patch and the subject's anchor.
+    ivec2 size=imageSize(currentFrame);
+    vec2 at=.5*(vec2(first)+4.+vec2(size)*vec2(.5,350./720.));
+    vec2 offset=(vec2(i%8,i/8)-3.5)*vec2(30.,24.)*vec2(size)/vec2(1280.,720.);
+    ivec2 probe=clamp(ivec2(round(at+offset)),ivec2(0),size-1);
+    float a=movingColor(oldAt(probe));
+    float b=movingColor(newAt(probe));
+    localChroma[i]=uint(min(a,b)*255.+.5)+(uint(max(a,b)*255.+.5)<<16);
+    for(int k=i;k<256;k+=64){
+        ivec2 q=first+ivec2(k%16-4,k/16-4);
+        prevPatch[k]=packUnorm4x8(imageLoad(previousFrame,q));
+        nextPatch[k]=packUnorm4x8(imageLoad(currentFrame,q));
+    }
+    barrier();
+    if(i<49){
+        ivec2 d=shiftOf(i);
+        int offset=d.x+16*d.y;
+        int origin=68-(d.x>>1)-16*(d.y>>1);
+        float sum=0;
+        for(int y=0;y<4;y++){
+            int row=origin+y*32+(y&1);
+            for(int x=0;x<4;x++){
+                int j=row+x*2;
+                sum+=cost(prevPatch[j],nextPatch[j+offset]);
+            }
+        }
+        uint score=uint(sum*4096.0)+uint((abs(d.x)+abs(d.y))*54);
+        scores[i]=score*64u+uint(i);
+    }else scores[i]=0x7fffffffu;
+    barrier();
+    // Eight disjoint columns, then one row. Both operations are exact
+    // integer reductions. Each 16-bit half sums to at most 64*255.
+    if(i<8){
+        uint best=scores[i];
+        uint chroma=localChroma[i];
+        for(int j=i+8;j<64;j+=8){
+            best=min(best,scores[j]);
+            chroma+=localChroma[j];
+        }
+        scores[i]=best;
+        localChroma[i]=chroma;
+    }
+    barrier();
+    if(i==0){
+        uint best=scores[0];
+        uint chroma=localChroma[0];
+        for(int j=1;j<8;++j){
+            best=min(best,scores[j]);
+            chroma+=localChroma[j];
+        }
+        float overlap=float(chroma&65535u)/255.;
+        float present=float(chroma>>16)/255.;
+        preserveMotion=smoothstep(.60,2.70,present)*
+            (1.-smoothstep(.115,.285,overlap/max(1.,present)));
+        smallShift=shiftOf(int(best&63u));
+        reliability=1.-smoothstep(0.040,0.104,float(best>>6)/65536.0);
+    }
+    barrier();
+}
+
+void main(){
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size=imageSize(currentFrame);
+    ivec2 first=ivec2(gl_WorkGroupID.xy)*8;
+    uint i=gl_LocalInvocationIndex;
+    // Uniform over the entire frame, including the partial bottom workgroups
+    // at 540p. During a large, unsupported jump, use the latest intact source.
+    int confidence=tile[0].z;
+    if(confidence<=0){
+        if(all(lessThan(p,size))) {
+            vec4 raw=imageLoad(midpoint,p);
+            if(confidence<0)raw.rgb=imageLoad(currentFrame,p).rgb;
+            imageStore(repaired,p,raw);
+        }
+        return;
+    }
+    if(i<4u)motionForGroup(first,size);
+    vec2 loc=(vec2(first)+4.0)/vec2(size);
+    bool subject=abs(loc.x-.50)<.128 && abs(loc.y-.52)<.34;
+    subject=subject&&all(greaterThanEqual(first,ivec2(4)))&&
+            all(lessThanEqual(first+ivec2(12),size));
+    // Subject is uniform across the group. The patch load barrier in
+    // foreground also publishes bgCell. Edge groups synchronize before exit.
+    if(subject)foreground(first);
+    else barrier();
+    if(any(greaterThanEqual(p,size)))return;
+    vec4 raw=imageLoad(midpoint,p);
+    // The four bilinear weights are nonnegative and sum to one. Even
+    // before rejection of inconsistent vectors, support cannot reach .14
+    // if every tile contributes at most .125. No original taps are needed.
+    if(subject ? preserveMotion>=.999 :
+       max(max(bgCell[0].z,bgCell[1].z),max(bgCell[2].z,bgCell[3].z))<=.125){
+        imageStore(repaired,p,raw);
+        return;
+    }
+    vec3 a=oldAt(p),b=newAt(p),m=raw.rgb;
+    float diff=distanceRGB(a,b);
+    if(diff<.002 && distanceRGB(raw.rgb,a)<.004){
+        imageStore(repaired,p,raw);
+        return;
+    }
+    vec3 center=(a+b)*0.5;
+    float keep=0.0;
+    // Guard the small motion match only where the aligned colors and their
+    // original neighborhood agree. Leave newly uncovered surfaces alone.
+    if(subject){
+        int j=68+int(i%8u)+int(i/8u)*16;
+        vec3 prev=halfSample(j,-smallShift,false);
+        vec3 curr=halfSample(j,smallShift,true);
+        vec3 matched=0.5*(prev+curr);
+        float disagreement=distanceRGB(prev,curr);
+        float supported=1.0-smoothstep(0.026,0.15,disagreement);
+        float stable=1.0-smoothstep(0.024,0.12,diff);
+        // A stable pixel can belong to the foreground even in a tile
+        // dominated by the moving background.
+        float cohere=smoothstep(0.0,0.75,reliability);
+        float stationary=stable*(.84+.16*cohere);
+        float moving=supported*cohere;
+        keep=max(stationary,moving);
+        float takeMotion=clamp(.5+(moving-stationary)*2.,0.,1.);
+        vec3 ref=mix(center,matched,takeMotion);
+        float deviation=distanceRGB(raw.rgb,ref);
+        float fade=1.0-smoothstep(.052,.097,abs((float(p.x)+.5)/float(size.x)-.5));
+        fade*=1.0-smoothstep(.216,.315,abs((float(p.y)+.5)/float(size.y)-.52));
+        vec3 x=ycc(a),y=ycc(b),q=ycc(raw.rgb);
+        vec3 delta=abs(x-y);
+        vec3 pad=vec3(.024,.015,.015);
+        vec3 bound=clamp(q,min(x,y)-pad,max(x,y)+pad);
+        // Keep luma and chroma support separate at a stationary edge. A dark
+        // road can change brightness substantially without acquiring the color
+        // of a moving foreground limb. Reject the unsupported color there.
+        float chroma=max(delta.y,delta.z);
+        float sameC=1.0-smoothstep(.032,.135,chroma);
+        float sameY=1.0-smoothstep(.08,.23,delta.x);
+        float anchor=max(sameC*sameY,keep);
+        // Reject a strong color excursion even when the background luma
+        // changes. This covers dark or bright streaks at a moving boundary.
+        float chromaConfidence=1.0-smoothstep(.050,.180,chroma);
+        float lumaConfidence=1.0-smoothstep(.11,.300,delta.x);
+        float nearCore=1.-smoothstep(.043,.083,abs((float(p.x)+.5)/float(size.x)-.5));
+        float movingRegion=1.0-smoothstep(.073,.18,disagreement);
+        vec3 constrained=fromYcc(mix(q,bound,vec3(max(sameY,.34*anchor),max(sameC,keep),max(sameC,keep))));
+        float trust=mix(keep,1.0,(1.0-keep)*movingRegion*reliability);
+        vec3 fixedColor=mix(constrained,ref,trust*smoothstep(.005,.037,deviation));
+        float weight=max(anchor,trust);
+        vec3 fix=mix(raw.rgb,fixedColor,fade*weight);
+        vec3 c=ycc(fix);
+        vec3 bounds=clamp(c,min(x,y)-pad,max(x,y)+pad);
+        vec3 valid=vec3(max(lumaConfidence,.45*chromaConfidence),
+               max(chromaConfidence,lumaConfidence),max(chromaConfidence,lumaConfidence));
+        vec3 guard=mix(c,bounds,valid*nearCore*fade);
+        m=fromYcc(guard);
+        // Preserve high frequencies where both sides of the local motion
+        // match support the same edge orientation.
+        if(weight>.15){
+            vec3 neighbors=vec3(0.);
+            const int taps[4]=int[4](-1,1,16,-16);
+            for(int t=0;t<4;t++){
+                int k=j+taps[t];
+                neighbors+=.125*(ldr(prevPatch[k])+ldr(nextPatch[k]));
+            }
+            vec3 sharpen=clamp(center-neighbors,vec3(-.065),vec3(.065));
+            m+=.48*weight*fade*smoothstep(.008,.046,deviation)*sharpen;
+        }
+        // An unsupported color can lie inside all three independent channel
+        // intervals while still being far from both plausible motion paths.
+        // Project onto temporal color segments, accepting the closer match.
+        vec3 ab=b-a,cd=curr-prev;
+        vec3 v0=a+ab*clamp(dot(m-a,ab)/max(0.0001,dot(ab,ab)),0.,1.);
+        vec3 v1=prev+cd*clamp(dot(m-prev,cd)/max(0.0001,dot(cd,cd)),0.,1.);
+        float e0=distanceRGB(m,v0),e1=distanceRGB(m,v1);
+        float anomalous=smoothstep(.020,.076,min(e0,e1));
+        m=mix(m,e0<e1?v0:v1,.85*nearCore*fade*anomalous);
+        keep=weight;
+    }
+    m=backgroundGuard(p,size,raw.rgb,m,keep);
+    if(subject)m=mix(m,raw.rgb,preserveMotion);
+    m=mix(raw.rgb,m,float(confidence)/4096.);
+    imageStore(repaired,p,vec4(m,raw.a));
+}

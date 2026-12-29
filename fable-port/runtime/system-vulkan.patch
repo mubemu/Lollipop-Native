@@ -1,0 +1,158 @@
+--- a/thirdparty/CMakeLists.txt
++++ b/thirdparty/CMakeLists.txt
+@@ -316,9 +316,7 @@
+ # libadrenotools (Android) - loading custom Vulkan drivers (Mesa Turnip, newer
+ # Qualcomm drivers) through the system Vulkan loader.
+ #=============================================================================
+-if(ANDROID)
+-    add_subdirectory(libadrenotools EXCLUDE_FROM_ALL)
+-endif()
++
+ 
+ #=============================================================================
+ # DXC API headers (vendored from DirectXShaderCompiler, runtime-loaded)
+--- a/src/ui/CMakeLists.txt
++++ b/src/ui/CMakeLists.txt
+@@ -152,10 +152,6 @@
+ # Platform-specific dependencies
+ if(ANDROID)
+     target_link_libraries(rexui PUBLIC android log)
+-    target_link_libraries(rexui PRIVATE adrenotools)
+-    # The hooks are loaded by adrenotools at runtime from the native library
+-    # directory, build them along with the UI.
+-    add_dependencies(rexui main_hook file_redirect_hook gsl_alloc_hook hook_impl)
+ elseif(UNIX AND NOT APPLE)
+     find_package(PkgConfig REQUIRED)
+     pkg_check_modules(X11_XCB REQUIRED x11-xcb)
+--- a/src/ui/vulkan/vulkan_instance.cpp
++++ b/src/ui/vulkan/vulkan_instance.cpp
+@@ -26,118 +26,13 @@
+ #include "vulkan_moltenvk.h"
+ #endif
+ 
+-#if REX_PLATFORM_ANDROID
+-#include <dlfcn.h>
+-#include <cstdlib>
+-#include <fstream>
+-#include <iterator>
+-#include <SDL3/SDL_system.h>
+-#include <adrenotools/driver.h>
+-#endif
+ 
+ REXCVAR_DEFINE_BOOL(vulkan_log_debug_messages, true, "UI/Vulkan", "Log Vulkan debug messages");
+-#if REX_PLATFORM_ANDROID
+-REXCVAR_DEFINE_STRING(vulkan_android_custom_driver, "", "UI/Vulkan",
+-                      "Name of a directory in <app internal storage>/gpu_drivers containing a "
+-                      "custom Vulkan driver (such as Mesa Turnip, with a meta.json naming the "
+-                      "library) to load via libadrenotools instead of the system driver. Empty to "
+-                      "use the system driver.");
+-REXCVAR_DEFINE_STRING(vulkan_android_driver_env, "", "UI/Vulkan",
+-                      "Semicolon-separated NAME=VALUE environment variables to set before loading "
+-                      "the custom Vulkan driver, such as TU_DEBUG=sysmem for Turnip.");
+-#endif
+ 
+ namespace rex {
+ namespace ui {
+ namespace vulkan {
+ 
+-#if REX_PLATFORM_ANDROID
+-namespace {
+-bool LoadAndroidCustomDriver(platform::DynamicLibrary& loader) {
+-  const std::string& driver_name = REXCVAR_GET(vulkan_android_custom_driver);
+-  if (driver_name.empty()) {
+-    return false;
+-  }
+-  const std::string& driver_env = REXCVAR_GET(vulkan_android_driver_env);
+-  for (size_t start = 0; start < driver_env.size();) {
+-    size_t end = driver_env.find(';', start);
+-    if (end == std::string::npos) {
+-      end = driver_env.size();
+-    }
+-    std::string entry = driver_env.substr(start, end - start);
+-    size_t equals = entry.find('=');
+-    if (equals != std::string::npos && equals != 0 &&
+-        entry.compare(0, equals, "REX_STDOUT_FILE") == 0) {
+-      // Driver debug output (such as IR3_SHADER_DEBUG=disasm) goes to stdout,
+-      // which is discarded on Android.
+-      if (std::freopen(entry.c_str() + equals + 1, "w", stdout)) {
+-        std::setvbuf(stdout, nullptr, _IOLBF, 0);
+-        REXLOG_INFO("Custom Vulkan driver: stdout redirected to {}", entry.c_str() + equals + 1);
+-      }
+-    } else if (equals != std::string::npos && equals != 0) {
+-      setenv(entry.substr(0, equals).c_str(), entry.c_str() + equals + 1, 1);
+-      REXLOG_INFO("Custom Vulkan driver: set {}", entry);
+-    }
+-    start = end + 1;
+-  }
+-  const char* internal_storage = SDL_GetAndroidInternalStoragePath();
+-  if (!internal_storage) {
+-    REXLOG_ERROR("Custom Vulkan driver: no internal storage path");
+-    return false;
+-  }
+-  std::filesystem::path driver_dir =
+-      std::filesystem::path(internal_storage) / "gpu_drivers" / driver_name;
+-  // The library name comes from meta.json if present, otherwise the first .so.
+-  std::string library_name;
+-  {
+-    std::ifstream meta(driver_dir / "meta.json");
+-    std::string meta_text((std::istreambuf_iterator<char>(meta)), std::istreambuf_iterator<char>());
+-    size_t key = meta_text.find("\"libraryName\"");
+-    if (key != std::string::npos) {
+-      size_t open = meta_text.find('"', meta_text.find(':', key) + 1);
+-      size_t close = open != std::string::npos ? meta_text.find('"', open + 1) : std::string::npos;
+-      if (close != std::string::npos) {
+-        library_name = meta_text.substr(open + 1, close - open - 1);
+-      }
+-    }
+-  }
+-  if (library_name.empty()) {
+-    std::error_code ec;
+-    for (const auto& entry : std::filesystem::directory_iterator(driver_dir, ec)) {
+-      if (entry.path().extension() == ".so") {
+-        library_name = entry.path().filename().string();
+-        break;
+-      }
+-    }
+-  }
+-  if (library_name.empty()) {
+-    REXLOG_ERROR("Custom Vulkan driver: no driver library in {}", driver_dir.string());
+-    return false;
+-  }
+-  // The hooks are in the same directory as this library.
+-  Dl_info self_info = {};
+-  if (!dladdr(reinterpret_cast<void*>(&LoadAndroidCustomDriver), &self_info) ||
+-      !self_info.dli_fname) {
+-    REXLOG_ERROR("Custom Vulkan driver: couldn't locate the native library directory");
+-    return false;
+-  }
+-  std::string hook_dir = std::filesystem::path(self_info.dli_fname).parent_path().string() + "/";
+-  std::string driver_dir_string = driver_dir.string() + "/";
+-  void* handle = adrenotools_open_libvulkan(RTLD_NOW, ADRENOTOOLS_DRIVER_CUSTOM, nullptr,
+-                                            hook_dir.c_str(), driver_dir_string.c_str(),
+-                                            library_name.c_str(), nullptr, nullptr);
+-  if (!handle) {
+-    REXLOG_ERROR("Custom Vulkan driver: adrenotools failed to load {}{}", driver_dir_string,
+-                 library_name);
+-    return false;
+-  }
+-  loader.Adopt(handle);
+-  REXLOG_INFO("Loaded custom Vulkan driver {}{} via libadrenotools", driver_dir_string,
+-              library_name);
+-  return true;
+-}
+-}  // namespace
+-#endif
+ 
+ std::unique_ptr<VulkanInstance> VulkanInstance::Create(const bool with_surface,
+                                                        const bool try_enable_validation) {
+@@ -183,10 +78,6 @@
+     return nullptr;
+   }
+ #else
+-#if REX_PLATFORM_ANDROID
+-  loader_loaded = LoadAndroidCustomDriver(vulkan_instance->loader_);
+-  if (!loader_loaded)
+-#endif
+   loader_loaded = vulkan_instance->loader_.Load(platform::lib_names::kVulkanLoader);
+   if (!loader_loaded) {
+     REXLOG_ERROR("Failed to load {}", platform::lib_names::kVulkanLoader);

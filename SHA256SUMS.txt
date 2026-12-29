@@ -1,0 +1,6 @@
+56f47ad712f5e319cfdb0fe332bcfb11b250b87c0e475d29867a8d86a3bcd4b1  Lollipop-Native-1.0.0-Dependencies.zip
+821b1fbdf5c7e1347acbadb342a11587403eee74a54843257e5080789e0e5a3f  Lollipop-Native-1.0.0-Source.zip
+5057ae348477c742b47f92b97a7ec2f76b0a5813e03acea805be678f71587724  Lollipop-Native-1.0.0-arm64.apk
+e7be2fa86312610beb2b59e0a586eb2c0dfc7d6cfb320dafb22e57307141a6ae  Lollipop-Native-Branding.zip
+46ba1780d6921b5942071056027f8e033321d19d207b3b08544563be578d5e20  MubEmu-Turnip-360-Source.zip
+7e9bc50b75dfe6f68b1cd6b9b8e5f93dc4e57a50668c06308fbfe4ef647abdb4  MubEmu-Turnip-360.zip

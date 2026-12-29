@@ -1,0 +1,13 @@
+{
+  global:
+    SDL_main;
+    Java_io_candy_fableport_GameActivity_nativeFrames;
+    Java_io_candy_fableport_GameActivity_generatedFrames;
+    Java_io_candy_fableport_GameActivity_setFrameOptions;
+    Java_io_candy_fableport_GameActivity_frameStatus;
+    Java_io_candy_fableport_GameActivity_frameRepair;
+    Java_io_candy_fableport_GameActivity_enableRadar;
+    Java_io_candy_fableport_GameActivity_readRadar;
+  local:
+    *;
+};
