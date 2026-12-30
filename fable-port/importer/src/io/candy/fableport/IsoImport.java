@@ -25,6 +25,8 @@ public final class IsoImport {
     public enum Outcome { INSTALLED, RESUMED, VERIFIED_EXISTING }
     public enum Phase { INDEX, READ_IMAGE, COPY_ASSETS, VERIFY_ASSETS, PUBLISH }
     public interface Progress {
+        /** Only reached for a supported disc layout. A compiler must check the input digest independently. */
+        default void executable(FileChannel source,long offset,long bytes) throws IOException {}
         /** Return false to stop before publication. Each phase has a separate byte counter. */
         boolean proceed(Phase phase,long bytes,long total,int files,int count) throws IOException;
     }
@@ -283,6 +285,8 @@ public final class IsoImport {
             require(remaining==0 || root.toFile().getUsableSpace()>=remaining+reserve,
                     "More free space is needed on this microSD card.");
         }
+        Entry exe=layout.byPath.get("default.xex");
+        if(progress!=null)progress.executable(source,exe.start,exe.size);
         authenticate(layout);
         if(!existing){
             require(tree.equals(candidate(false)) && (!exists(game)||empty(game)),EXISTING);

@@ -1,52 +1,71 @@
-# Build Lollipop Native 1.0.0
+# Building the Android app
 
-Start with the **[Windows generator and Android build guide](GENERATOR.md)**. It has the commands in order from a clean project root. This document explains the build boundaries, dependencies and checks. No game data is required to compile the open Android runtime or perform the isolated UI tests.
+**To play**, [install the APK](https://github.com/mubemu/Lollipop-Native/releases/download/v1.1.0/Lollipop-Native-1.1.0-arm64.apk) and [choose your ISO on Android](docs/guide.md). This page is for developers building their own APK. It takes no disc image or game code to build the installer.
 
-## Directory layout
+## Get the source
 
-| Directory | Contents |
+Extract [Lollipop-Native-1.1.0-Source.zip](https://github.com/mubemu/Lollipop-Native/releases/download/v1.1.0/Lollipop-Native-1.1.0-Source.zip) to a short Windows path. Compare it with the [release checksums](https://github.com/mubemu/Lollipop-Native/releases/download/v1.1.0/SHA256SUMS.txt). The named source asset includes the Android translator, dependency sources and interpolation inputs.
+
+A Git checkout or GitHub's automatic tag ZIP needs three additional directories from that source asset. Copy `generator-source`, `dependency-source` and `thor-native/private/lsfg/pinned` to the corresponding paths at the project root. Preserve file bytes and LF endings.
+
+## Tools
+
+Use Windows x64, Python 3.12, Git, curl, CMake 3.31.6, Ninja and JDK 17. Add the tools to PATH. Install Android SDK platform 35, Build Tools 36.0.0 and NDK r29 (29.0.14206865).
+
+Set these environment variables to absolute paths.
+
+| Variable | Input |
 | --- | --- |
-| `fable-port/app` | Android manifest, resources, original graphics, Java UI, APK builder and isolated UI tests |
-| `fable-port/importer` | Android disc reader and resumable installation |
-| `fable-port/bridge` | ARM64 entry points, runtime bindings, hooks and link map |
-| `fable-port/runtime` | System Vulkan and application patches over the pinned Android SDK |
-| `fable-port/title` | Owner-only generation, adaptation, AOT compilation and guarded frame-generation adapter |
-| `fable-port/tools` | SHA-pinned SDK restore, configuration, import audits, packaging and signature inspection |
-| `source` | Generator build recipe, required open source inputs, manifest and support code |
-| `thor-native/src/interpolation` | Interpolation source preparation, Android build integration and upstream notices |
+| `JAVA_HOME` | JDK 17 directory |
+| `ANDROID_HOME` | Android SDK directory |
+| `ANDROID_NDK_ROOT` | Android NDK directory |
+| `LOLLIPOP_LLVM_APK` | Original [toolchain-v3 compiler package](https://github.com/yassinsolim/mw3-recomp/releases/download/toolchain-v3/recomp-toolchain.apk). The packager reads this file directly. |
+| `MUBEMU_ZIP` | Original [MubEmu Turnip 360 ZIP](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/MubEmu-Turnip-360.zip) |
+| `LOLLIPOP_KEYDIR` | For signed builds, a folder outside the project containing your own `owner.p12` key and `local-build.pass` with its password on one line |
 
-Extract the source archive to a short path on NTFS with space for a new SDK and private build. Keep the three sibling source directories together. Use UTF-8 and preserve LF for hashed inputs. A fresh Git checkout should honor the included `.gitattributes`. Keep caches, generated game code and signing files outside version control.
+The compiler APK must have SHA-256 `319b9a13508bd0fbd5966d213429235e71e17a64ee78cc762496fa798522eeb9`. The driver ZIP must have SHA-256 `7e9bc50b75dfe6f68b1cd6b9b8e5f93dc4e57a50668c06308fbfe4ef647abdb4`. The packager checks both.
 
-## Host preparation
+## Build
 
-Use 64-bit Windows, JDK 17, Python 3.11 or newer, Git, curl, CMake 3.31.6, Ninja, [Android SDK platform 35](https://developer.android.com/tools/releases/platforms), Build Tools 36.0.0 and [NDK r29](https://developer.android.com/ndk/downloads). Set the additional Windows generator inputs listed in [GENERATOR.md](GENERATOR.md). The command-line build uses Java 11 output and D8. Gradle and Android Studio are optional.
-
-Set all path variables to **absolute paths**. Point `MUBEMU_ZIP` at the unmodified standalone archive. Do not extract that ZIP for the APK builder. The builder verifies the archive digest, exact inventory and ARM64 library. Set `LOLLIPOP_KEYDIR` to an external directory containing your own PKCS#12 signing key and a private single-line ASCII password file named as in the guide. The original private key is excluded. Use your own signer for an independent build. An update requires the exact installed signer.
+Run the commands below in PowerShell in the folder containing `fable-port`, `source`, `thor-native` and `generator-source`. Start with an empty or absent `fable-port/sdk`. The first step restores pinned public dependencies over HTTPS. Stop if any command fails.
 
 ```powershell
 $env:ANDROID_NDK_HOME = $env:ANDROID_NDK_ROOT
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-python --version
-cmake --version
-ninja --version
-git --version
+
+python -B fable-port/tools/bootstrap.py
+python -B thor-native/src/interpolation/prepare.py --check
+python -B fable-port/title/probes/lsfg/cache_review/check.py --build-only
+python -B fable-port/tools/configure.py
+cmake --build fable-port/build --parallel 4 --target rexruntime rexgpu-xenos SDL3-shared spdlog fmt main_hook hook_impl file_redirect_hook gsl_alloc_hook
+python -B fable-port/ondevice/generator/native.py --jobs 4
 ```
 
-The bootstrap checks source archive hashes, validates the Android patch as a Git object, applies the SDK patches in order and restores 17 submodules. It expects an empty or absent `fable-port/sdk`. Upstream download hashes live in `fable-port/tools/downloads.json`. Permit HTTPS access to the pinned source hosts or prepopulate `fable-port/upstream` from those exact inputs. A pre-existing SDK directory is deliberately left untouched on failure. Start a new checkout to retry with clean inputs.
-
-Follow the [LSFG instructions](LSFG_BUILD.md) before CMake configuration. The build checks 70 source files and compiles a guarded static archive. Keep `ANDROID_NDK_HOME` and `ANDROID_NDK_ROOT` identical. No proprietary resource or custom Vulkan driver is loaded by that build. The [component source notes](DEPENDENCIES.md) cover rebuilding the relevant media and interpolation code. For Mesa, use `MubEmu-Turnip-360-Source.zip` and the [separate driver instructions](MUBEMU_TURNIP_360.md).
-
-## Integrity and private inputs
-
-The launcher accepts one supported executable identity, SHA-256 `a687f47d537b011600146c665e59f5d2b4d4243284799d84fee7da45cdd2df26`, at 20,561,920 bytes. Region alone is insufficient. The APK is paired with the output module’s exact digest and size. The 1.0.0 reference module has 49,354,096 bytes and digest `acf2d7b5b45558e1d7316206603680e3ad28e044329413cd9b1aa41611ab7c14`. If your result differs, package your own matching pair. Keep the generated module and extracted content private.
-
-After signing, verify the files without loading native code. Use `--previous` only when checking an upgrade with the same signing identity. This inspector expects release code 100.
+For a locally signed APK, pick a new output label for each run. This example uses `f110`.
 
 ```powershell
-$built = 'fable-port/private/f100'
-python -B fable-port/tools/inspect_release.py "$built/LollipopNative.apk" --sidecar "$built/SD-card/LollipopNative/arm64/liblollipop.so" --report "$built/inspection.json"
-Get-FileHash "$built/LollipopNative.apk" -Algorithm SHA256
+python -B fable-port/tools/package_signed.py f110 110
+$dir = 'fable-port/private/f110'
+python -B fable-port/tools/inspect_release.py "$dir/LollipopNative.apk" --receipt "$dir/sideload.json" --report "$dir/inspection.json"
+```
+
+For an unsigned build, omit the signing step and use the following command with a fresh output directory.
+
+```powershell
+python -B fable-port/app/package.py --sdk "$env:ANDROID_HOME" --ndk "$env:ANDROID_NDK_ROOT" --java "$env:JAVA_HOME" --out "$PWD/fable-port/private/f110unsigned"
+```
+
+Keep signing material and generated files out of Git. A differently signed APK cannot update an existing installation in place. Export saves before changing signing identities.
+
+## Installer tests
+
+The first two commands use synthetic fixtures. The third exercises the packaged headers and compiler flags with a host cross-compiler.
+
+```powershell
+python -B fable-port/importer/test.py --java "$env:JAVA_HOME" --sdk "$env:ANDROID_HOME"
+python -B fable-port/ondevice/tests/test_receipts.py
+python -B fable-port/ondevice/toolchain/test_pack.py --ndk "$env:ANDROID_NDK_ROOT" --repeat
 ```
 
 ## Isolated interface tests
@@ -58,4 +77,8 @@ python -B fable-port/app/tests/launcher/release.py preview
 python -B fable-port/app/tests/launcher/radar.py --presentation --label preview
 ```
 
-For artwork, install `fonttools` and `resvg-py` and run `python -B fable-port/app/brand/export.py`. The checked-in XML and SVG masters are sufficient for normal packaging. Verify any regenerated artwork separately.
+## Further reading
+
+[On-device build](GENERATOR.md) · [Runtime dependencies](DEPENDENCIES.md) · [Interpolation](LSFG_BUILD.md) · [Driver source](https://github.com/mubemu/Lollipop-Native/releases/download/v1.0.0/MubEmu-Turnip-360-Source.zip)
+
+For the earlier 1.0.0 APK, see [its original build guide](https://github.com/mubemu/Lollipop-Native/blob/0e7bdbd3ae6bc7b8a0466525bd4d0bcb16c5fb46/GENERATOR.md).

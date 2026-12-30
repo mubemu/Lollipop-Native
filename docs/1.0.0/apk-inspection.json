@@ -1,0 +1,230 @@
+{
+  "abi": "arm64-v8a",
+  "api": [
+    31,
+    35
+  ],
+  "apk_bytes": 9390108,
+  "apk_sha256": "5057ae348477c742b47f92b97a7ec2f76b0a5813e03acea805be678f71587724",
+  "debuggable": false,
+  "driver_sha256": "7d346e7d60734989515a7f126af348a314f6ca4ea2ac1ab6979a44289dda266a",
+  "entries": {
+    "AndroidManifest.xml": "590d5e801d84541716580bbbf44903e4fd58168977251a3bb32ed0838e980299",
+    "assets/NOTICE.txt": "264c5540be69a135ed0923fda515e611ffc670279d682cd89eb765c7a66c2037",
+    "assets/drivers/LICENSES.txt": "7de1872523aecd541095f8897185e986f26144558c78b58b9f4c2beffa4d57f6",
+    "assets/drivers/README.txt": "639a196aaa90633800267ae88ceeda708de64711ccb61e4eb4de3cbae1d20cf5",
+    "assets/drivers/libvulkan_freedreno.so": "7d346e7d60734989515a7f126af348a314f6ca4ea2ac1ab6979a44289dda266a",
+    "assets/drivers/meta.json": "de23abbcefdbd0db7ddc6d11de3b9863fe248f70528bc982baa345820edfda28",
+    "assets/type/Barlow-SemiBold.ttf": "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5",
+    "assets/type/BarlowCondensed-BlackItalic.ttf": "e1ed5d7e50c6a4498454d40509ce2362384a2c7870df3418fdbd010f81dffad3",
+    "assets/type/BarlowCondensed-ExtraBold.ttf": "724c9c25952d5f4a2d87185d9767aa006144c5f0d944dc05bf7d5d603551c260",
+    "classes.dex": "7237c4ca7f205338430490e6872ac0f1c61ee825a0cc67aa8cbac71f0cc1207a",
+    "lib/arm64-v8a/libSDL3.so": "c502fbe2f886590de7557cd953ccf2885863fa6902b17133458ef4b36082dbf1",
+    "lib/arm64-v8a/libc++_shared.so": "c4c2fe5cbcb1fba0003a31fc7ab29a9bb12df6cc187ec45a806462540e83d93b",
+    "lib/arm64-v8a/libfile_redirect_hook.so": "b59fceac74e343e10d6dc9c9a6b5a06b5b1786a51cb448f9fc9bee3ebce6c9f6",
+    "lib/arm64-v8a/libgsl_alloc_hook.so": "2cc341ee0485dd8611a338755cd5c0fc049c49433f0681a865e9fbaa4204c641",
+    "lib/arm64-v8a/libhook_impl.so": "66a5c46570ca69ddff2534e9ef80308888bdbc0804f21b0925072740612f0082",
+    "lib/arm64-v8a/libmain_hook.so": "b639d0ba5a1f40deb1b82da48e46f3bd5bab7156858d612528371d6535255fdb",
+    "lib/arm64-v8a/librexgpu-xenos.so": "4d7a4e197d53a589941c5959416dd33a8601b18217b1f3883a05826af8580583",
+    "lib/arm64-v8a/librexruntime.so": "f8e7dc7b5b090e9833e67be8a92289cbfd8be8ed3b14d1f53dd157dfacde77eb",
+    "res/drawable/candy_back.xml": "c5f50798a715e36191350395cb2fcc82a75a288ed7d0476151afa21db3d8572a",
+    "res/drawable/candy_front.xml": "922361e5ea3033d5c6d783bb758f13b5c6c559e22456ac652c55966de0993b40",
+    "res/drawable/candy_ink.xml": "09adb6297f1b65e4e622db967027a02df8139fa4103950a1bfb919b4351d153c",
+    "res/drawable/icon.xml": "a926ff4d29a265f2b0b6125663e04f9f6ebb7c01f36c0eac0bcd8ce6cab09b90",
+    "res/mipmap-anydpi-v26/ic_launcher.xml": "2e0a2b30ec4242004a45ca3b1e23e454a73fb72342bcae03d9b328395f6cd0b7",
+    "res/mipmap-anydpi-v33/ic_launcher.xml": "0fd2596beefb060034e8b1953465424358b354dea4f0c1595301275689d23580",
+    "resources.arsc": "38f8045602c92bae02d2dc441208bd2680a081afae053320a9a4820809c82cb9"
+  },
+  "landscape": true,
+  "objects": {
+    "libSDL3.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 1748640,
+      "needed": [
+        "libm.so",
+        "libOpenSLES.so",
+        "libdl.so",
+        "liblog.so",
+        "libandroid.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "sha256": "c502fbe2f886590de7557cd953ccf2885863fa6902b17133458ef4b36082dbf1"
+    },
+    "libc++_shared.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 1374336,
+      "needed": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ],
+      "sha256": "c4c2fe5cbcb1fba0003a31fc7ab29a9bb12df6cc187ec45a806462540e83d93b"
+    },
+    "libfile_redirect_hook.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 4376,
+      "needed": [
+        "libhook_impl.so",
+        "libandroid.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "sha256": "b59fceac74e343e10d6dc9c9a6b5a06b5b1786a51cb448f9fc9bee3ebce6c9f6"
+    },
+    "libgsl_alloc_hook.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 4688,
+      "needed": [
+        "libhook_impl.so",
+        "libandroid.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "sha256": "2cc341ee0485dd8611a338755cd5c0fc049c49433f0681a865e9fbaa4204c641"
+    },
+    "libhook_impl.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 38656,
+      "needed": [
+        "liblog.so",
+        "libandroid.so",
+        "libdl.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "sha256": "66a5c46570ca69ddff2534e9ef80308888bdbc0804f21b0925072740612f0082"
+    },
+    "liblollipop.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 49354096,
+      "needed": [
+        "librexruntime.so",
+        "libSDL3.so",
+        "libandroid.so",
+        "liblog.so",
+        "libdl.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "sha256": "acf2d7b5b45558e1d7316206603680e3ad28e044329413cd9b1aa41611ab7c14"
+    },
+    "libmain_hook.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 4592,
+      "needed": [
+        "libhook_impl.so",
+        "libandroid.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "sha256": "b639d0ba5a1f40deb1b82da48e46f3bd5bab7156858d612528371d6535255fdb"
+    },
+    "librexgpu-xenos.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 5411208,
+      "needed": [
+        "librexruntime.so",
+        "liblog.so",
+        "libSDL3.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "4d7a4e197d53a589941c5959416dd33a8601b18217b1f3883a05826af8580583"
+    },
+    "librexruntime.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 8266224,
+      "needed": [
+        "libSDL3.so",
+        "liblog.so",
+        "libdl.so",
+        "libandroid.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "sha256": "f8e7dc7b5b090e9833e67be8a92289cbfd8be8ed3b14d1f53dd157dfacde77eb"
+    },
+    "libvulkan_freedreno.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 13940856,
+      "needed": [
+        "libhardware.so",
+        "liblog.so",
+        "libnativewindow.so",
+        "libsync.so",
+        "libm.so",
+        "libz.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "7d346e7d60734989515a7f126af348a314f6ca4ea2ac1ab6979a44289dda266a"
+    }
+  },
+  "package": "io.candy.fableport",
+  "permissions": [],
+  "same_cert_as_previous": true,
+  "v3_signer_sha256": "04108d8b2115af0051f7ae54a1b3770f24d87bd89f6222223f5ac35fbe2e4877",
+  "version": "1.0.0",
+  "versionCode": 100
+}

@@ -162,7 +162,7 @@ public final class RadarHarness {
         for(String legend:new String[]{"Coins","Zombies"})
             assertEquals("Legend "+legend,m.visible,canvas.text.contains(legend));
         for(String label:canvas.text)assertFalse("Unwanted lower heading",label.toUpperCase(java.util.Locale.ROOT).contains("RADAR"));
-        if (name == null || !name.startsWith("scene-")) assertEquals("Standby display",!m.visible,canvas.text.contains("ON STANDBY"));
+        if (name == null || !name.startsWith("scene-")) assertEquals("Standby display",!m.visible,canvas.text.contains("On standby"));
         assertEquals("FPS visibility",show,canvas.text.contains("Game FPS"));
         if(show)assertTrue("Counter label",canvas.text.contains(fps==-1?"–":"47"));
         assertEquals(paired,canvas.text.contains("Generated"));

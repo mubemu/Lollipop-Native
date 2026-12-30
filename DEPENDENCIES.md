@@ -1,10 +1,10 @@
-# Native dependency sources · 1.0.0
+# Native dependency sources
 
-Use **Lollipop-Native-1.0.0-Dependencies.zip** alongside **Lollipop-Native-1.0.0-Source.zip**. This companion contains selected public source, headers, notices and build inputs for the ARM64 release. The main source archive carries the application changes, build scripts and exact SDK revision pins. The complete SDK restore needs network access or previously verified upstream inputs. The public companion excludes upstream tool executables, test media, sample programs, game content, personal data and proprietary frame generation resources.
+The named [1.1.0 source ZIP](https://github.com/mubemu/Lollipop-Native/releases/download/v1.1.0/Lollipop-Native-1.1.0-Source.zip) contains `dependency-source`, `generator-source`, and the pinned interpolation sources. [Building the app](BUILDING.md) covers packaging and external inputs. For the compiler, see [Android compiler tools](fable-port/ondevice/toolchain/README.md).
 
 ## Restore and build
 
-1. Verify both ZIP digests against the release checksum file. Extract the main source to a short, fresh Windows path. Extract the dependency ZIP at the same level as `fable-port` and `thor-native`. This places reviewed SDK inputs under `dependency-source/sdk` and the exact 70 public LSFG files in `thor-native/private/lsfg/pinned`. The latter path is required by the build.
+1. Verify the source ZIP against the release checksums. Extract it to a short, fresh Windows path. The 70 public interpolation files are in `thor-native/private/lsfg/pinned`.
 2. Use Python 3.12, Git, curl, CMake 3.31.6, Ninja and NDK r29. Set `ANDROID_NDK_ROOT` and `ANDROID_NDK_HOME` to the same NDK installation. Use the main build guide for the Android SDK, JDK, APK packaging and signing steps. Keep Python assertions enabled.
 3. Run the following from the directory containing both source trees. The first block checks every companion input, including the files in the pinned LSFG path.
 
@@ -24,10 +24,10 @@ The bootstrap requires an empty or absent `fable-port/sdk`. It checks the SDK an
 ```powershell
 python -B fable-port/title/probes/lsfg/cache_review/check.py --build-only
 python -B fable-port/tools/configure.py
-cmake --build fable-port/build --parallel 4 --target rexruntime rexgpu-xenos SDL3-shared main_hook hook_impl file_redirect_hook gsl_alloc_hook
+cmake --build fable-port/build --parallel 4 --target rexruntime rexgpu-xenos SDL3-shared spdlog fmt main_hook hook_impl file_redirect_hook gsl_alloc_hook
 ```
 
-The resulting runtime and graphics libraries are under `fable-port/sdk/out/linux-arm64`. These steps build the native layer without opening a game or loading the Vulkan driver. See `LSFG_BUILD.md` for the guarded archive and shader build. This review checked the input files and build graph. It did not run a clean build from this companion ZIP or verify gameplay.
+The resulting runtime and graphics libraries are under `fable-port/sdk/out/linux-arm64`. These steps build the native layer without opening a game or loading the Vulkan driver. See `LSFG_BUILD.md` for the guarded archive and shader build. The generator uses a separate SDK tree inside `generator-source`. See [the build sequence](BUILDING.md).
 
 ## Modify and relink
 

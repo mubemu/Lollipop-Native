@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 · 30 December 2026
+
+- Added offline ISO setup on ARM64 Android. Translation and compilation overlap the disc import.
+- Added pause and resume, a file counter and the elapsed setup time under Game storage.
+- Kept support for the matching 1.0.0 installation, including its game module and saves.
+- Simplified the upper and lower menus. Replaced the menu logo with a small text heading.
+- Bundled the translator and dependency sources in one [source download](https://github.com/mubemu/Lollipop-Native/releases/download/v1.1.0/Lollipop-Native-1.1.0-Source.zip).
+
 ## 1.0.0 · 29 December 2026
 
 The comparison baseline is development build F47, version code 47. This is the first 1.0 release. Earlier experiments are outside this release history.
@@ -24,9 +32,9 @@ The comparison baseline is development build F47, version code 47. This is the f
 
 - Regenerated the game’s local ARM64 archive, relinked the module against the updated Android runtime and checked all 283 console imports. Removed the unused engine tick export and release dependencies on desktop diagnostics.
 - Reduced unchanged register and constant processing, redundant descriptor ranges, repeated pipeline lookups and duplicate storage notifications. Kept draw order and guest-visible synchronization.
-- Refined attachment and resolve bookkeeping, shared memory tracking, and texture handling. Kept existing precision, guest clears and shader behavior. See [the graphics report](GRAPHICS_ARCHITECTURE.md) for the conditions on each change.
+- Refined attachment and resolve bookkeeping, shared memory tracking, and texture handling. Kept existing precision, guest clears and shader behavior. See [the graphics report](docs/1.0.0/GRAPHICS_ARCHITECTURE.md) for the conditions on each change.
 - Added F47 as the first eligible portable recipe donor. Retained the validated 1,536-record limit, source identity checks and adaptive preparation. No prebuilt game-specific cache is distributed.
-- Removed development probes, preset selection, capture controls and redundant status paths from the production interface. Retained necessary framework handling, recovery messages and error paths. [Code quality review](CODE_QUALITY.md)
+- Removed development probes, preset selection, capture controls and redundant status paths from the production interface. Retained necessary framework handling, recovery messages and error paths. [Code quality review](docs/1.0.0/CODE_QUALITY.md)
 
 ### MubEmu Turnip 360
 

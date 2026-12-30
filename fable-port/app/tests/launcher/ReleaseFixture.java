@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 
 /** Synthetic boundary objects. No native libraries, storage, provider or game content. */
 final class Fixture {
-    enum State { READY, NATIVE, EMPTY, INCOMPLETE, REMOVED }
+    enum State { READY, NATIVE, EMPTY, BUILD, INCOMPLETE, REMOVED }
     static volatile State state;
     static volatile boolean trial;
     static volatile int preparations;
@@ -34,6 +34,7 @@ final class GameActivity extends Activity {}
 
 final class Card {
     static final SessionFiles.Identity BUILD=new SessionFiles.Identity();
+    SessionFiles.Identity identity(Context c){return BUILD;}
     final Path root=Path.of("synthetic-card");
     final String volume="FAKE-0001";
     static Card select(Context context,String expected) throws IOException {
@@ -70,6 +71,7 @@ final class SessionFiles {
         ++Fixture.preparations;
         if(Fixture.state==Fixture.State.EMPTY||Fixture.state==Fixture.State.INCOMPLETE)
             throw new IOException(MISSING);
+        if(Fixture.state==Fixture.State.BUILD)throw new IOException("Needs compilation");
         return "synthetic-ticket";
     }
     static final String DRIVER_SO="unused";
@@ -86,31 +88,33 @@ final class SessionFiles {
 }
 
 final class ImportFlow {
+    static boolean canStart(Path game){return Fixture.state==Fixture.State.EMPTY;}
+}
+final class MobileSetup {
     static final class Update {
-        final String label="Preparing game files (2/3)   47.0%\n2820 / 6000 MB   ·   47 / 100 files";
-        final int permille=470;
+        final String label="Compiling  95 / 217\nDisc verified   ·   4:13 elapsed";
+        final int permille=702;
         final boolean finishing=false;
     }
     private volatile boolean stopped;
     final Consumer<Update> observer;
-    ImportFlow(Consumer<Update> observer){this.observer=observer;}
-    static boolean canStart(Path game){return Fixture.state==Fixture.State.EMPTY;}
+    MobileSetup(Consumer<Update> observer){this.observer=observer;}
+    static boolean canBuild(Card card,String problem){return Fixture.state==Fixture.State.BUILD;}
     boolean cancel(){stopped=true;return true;}
     boolean cancelled(){return stopped;}
-}
-
-final class IsoPicker {
-    static Intent choose(){return new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-        .setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);}
-    static void install(Context context,Uri selected,ImportFlow flow)throws IOException{
+    void run(Context context,Uri selected)throws IOException{
         ++Fixture.installs;
-        flow.observer.accept(new ImportFlow.Update());
+        observer.accept(new Update());
         Fixture.progressPosted=true;
-        // Keep the mock progress view open until the test cancels it.
+        if(selected==null){Fixture.state=Fixture.State.READY;return;}
         long until=System.nanoTime()+5_000_000_000L;
-        while(!flow.cancelled()&&System.nanoTime()<until){
+        while(!cancelled()&&System.nanoTime()<until){
             try {Thread.sleep(5);}catch(InterruptedException stop){Thread.currentThread().interrupt();break;}
         }
         throw new IOException("Import paused");
     }
+}
+final class IsoPicker {
+    static Intent choose(){return new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+        .setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);}
 }

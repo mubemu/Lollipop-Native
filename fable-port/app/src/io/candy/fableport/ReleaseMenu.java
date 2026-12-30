@@ -15,7 +15,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import static io.candy.fableport.MenuArt.*;
 import static io.candy.fableport.Brand.*;
 
 /** A fixed print grid with independent, accessible button targets for touch and controller. */
@@ -181,8 +181,8 @@ final class ReleaseMenu extends ViewGroup {
         scaleText=Math.min(1.2f,Math.max(1,getResources().getConfiguration().fontScale));
         if(model==null)return;
         int count=model.rows.size();
-        step=model.cover?64:Math.min(88,542f/Math.max(1,count));
-        top=model.cover?41:model.waiting?475:count<3?393:Math.max(54,327-step*count/2);
+        step=model.cover?67:Math.min(82,536f/Math.max(1,count));
+        top=model.cover?37:model.waiting?474:count<3?410:Math.max(56,327-step*count/2);
         layoutTargets(true);
     }
     private void position(Element item,boolean measure,float x,float y,float w,float h){
@@ -195,7 +195,7 @@ final class ReleaseMenu extends ViewGroup {
     }
     private void layoutTargets(boolean measure){
         for(int i=0;i<model.rows.size();i++){
-            if(model.cover)position(items[i],measure,645-i*7,top+(i==0?0:108+(i-1)*step+(i==7?17:0)),586+(i*7),i==0?105:step);
+            if(model.cover)position(items[i],measure,536,top+i*step+(i>0?14:0)+(i==7?14:0),690,step);
             else position(items[i],measure,534,top+step*i,690,step);
         }
         position(back,measure,model.editor?715:901,641,150,79);
@@ -206,50 +206,44 @@ final class ReleaseMenu extends ViewGroup {
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b){
         if(model!=null)layoutTargets(false);
     }
+    private void focusFill(Canvas c,float w,float h){
+        c.drawRoundRect(0,2,w,h-2,9,9,art.fill(SELECTION));
+        c.drawRoundRect(0,11,5,h-11,2.5f,2.5f,art.fill(EMPHASIS));
+    }
     private void coverRow(Canvas c,int index,Entry entry,float w,float h,boolean focused){
-        boolean play=index==0;
-        int fg=focused?PAPER:INK;
-        if(focused||play){
-            art.polygon(c,PINK,16,12,w,7,w-19,h,w*.37f,h-4,0,h-1);
-            art.polygon(c,focused?INK:YELLOW,20,3,w-4,3,w-22,h-6,2,h-6);
-            art.polygon(c,focused?YELLOW:INK,27,3,35,3,17,h-6,9,h-6);
-        }else if(index==7)c.drawLine(23,0,w-22,0,art.line(0x62201620,2));
-        float cy=h/2-1;
-        int icon=focused?YELLOW:index==7?CHERRY:PLUM;
-        art.glyph(c,index,66,cy,play?39:29,icon);
-        art.text(c,entry.name.toUpperCase(Locale.ROOT),play?art.script:art.display,
-                play?67:37,107,cy+(play?23:13),w-195,fg);
-        if(focused||play)art.glyph(c,9,w-59,cy,play?45:32,focused?YELLOW:INK);
+        float mid=h*.5f;
+        if(focused)focusFill(c,w,h);
+        int tint=focused?EMPHASIS:0xff675e68;
+        art.glyph(c,index,42,mid,25,tint);
+        art.text(c,entry.name,art.body,29*scaleText,83,mid+10,w-160,focused?EMPHASIS:LABEL);
+        if(focused)art.glyph(c,9,w-37,mid,26,EMPHASIS);
     }
     private void standardRow(Canvas c,Entry entry,float w,float h,boolean focused){
-        int ink=entry.disabled?0xff705e5e:INK;
+        int ink=entry.disabled?0xff7c747e:focused?EMPHASIS:LABEL;
         float mid=h*.5f;
-        if(focused){
-            art.polygon(c,entry.disabled?0xff685866:INK,17,2,w,2,w-17,h-2,0,h-2);
-            art.polygon(c,YELLOW,18,2,27,2,10,h-2,1,h-2);
-            ink=PAPER;
-        }else c.drawLine(21,h-1,w-21,h-1,art.line(0x33201620,1.5f));
+        if(focused)focusFill(c,w,h);
         boolean has=!entry.value.isEmpty();
-        art.text(c,entry.name,art.display,Math.min(h*.5f,36)*scaleText,39,mid+11,
-                entry.adjust?318:has?w-315:w-127,ink);
-        int accent=entry.disabled?ink:focused?YELLOW:CHERRY;
+        art.text(c,entry.name,art.body,Math.min(h*.46f,27)*scaleText,26,mid+9,
+                entry.adjust?340:has?w-296:w-96,ink);
+        int accent=entry.disabled?ink:focused?EMPHASIS:0xff625967;
         if(entry.adjust&&!entry.disabled){
-            art.glyph(c,10,w-265,mid,27,accent);
-            art.glyph(c,9,w-42,mid,27,accent);
-            art.center(c,entry.value,art.body,26*scaleText,w-154,mid+9,188,accent);
+            art.glyph(c,10,w-255,mid,22,accent);
+            art.glyph(c,9,w-31,mid,22,accent);
+            art.center(c,entry.value,art.body,24*scaleText,w-142,mid+8,180,accent);
         }else{
-            if(has)art.right(c,entry.value,art.body,24*scaleText,w-84,mid+8,200,accent);
-            if(!entry.disabled)art.glyph(c,entry.checked?8:9,w-45,mid,30,accent);
+            if(has)art.right(c,entry.value,art.body,23*scaleText,w-65,mid+8,204,accent);
+            if(!entry.disabled)art.glyph(c,entry.checked?8:9,w-31,mid,24,accent);
         }
     }
     private void prompt(Canvas c,String key,String caption,float w,float h,boolean pressed){
-        int color=pressed?PINK:key.equals("A")||key.equals("START")?YELLOW:PAPER;
+        boolean emphasis=key.equals("A")||key.equals("START");
+        int color=pressed?0xffffffff:emphasis?ACCENT:0xffe4dfe5;
         float mid=h*.5f;
         boolean start=key.length()>1;
-        if(start)c.drawRoundRect(5,mid-16,78,mid+16,7,7,art.fill(color));
-        else c.drawCircle(27,mid,18,art.fill(color));
-        art.center(c,key,art.display,start?21:26,start?41:27,mid+(start?7:9),start?66:26,INK);
-        art.text(c,caption,art.body,25*scaleText,start?91:56,mid+8,w-(start?98:62),PAPER);
+        if(start)c.drawRoundRect(5,mid-15,78,mid+15,7,7,art.fill(color));
+        else c.drawCircle(27,mid,16,art.fill(color));
+        art.center(c,key,art.body,start?16:21,start?41:27,mid+(start?6:7),start?66:26,PANEL);
+        art.text(c,caption,art.body,22*scaleText,start?91:53,mid+7,w-(start?98:62),CANVAS);
     }
     private void paragraph(Canvas c,String text,float x,float y,float width,int lines,int color,float size){
         if(text.isEmpty())return;
@@ -275,47 +269,48 @@ final class ReleaseMenu extends ViewGroup {
         }
     }
     private void sectionTitle(Canvas c){
-        art.section(c);
-        String[] lines=model.title.toUpperCase(Locale.ROOT).split("\n");
-        float y=225;
+        String[] lines=model.title.split("\n");
+        float y=218;
         for(String line:lines){
-            art.text(c,line,art.script,86,45,y,385,PAPER);
-            y+=76;
+            art.text(c,line,art.body,48,55,y,377,CANVAS);
+            y+=53;
         }
-        if(!model.caption.isEmpty())art.text(c,model.caption,art.display,28,51,y-27,350,YELLOW);
+        if(!model.caption.isEmpty())art.text(c,model.caption,art.body,23,56,y-4,370,ACCENT);
         if(!model.rows.isEmpty()&&!model.waiting){
             Entry row=model.rows.get(current);
-            art.text(c,row.name,art.display,30,51,415,350,YELLOW);
-            paragraph(c,row.hint,51,456,342,5,PAPER,24);
-        }else if(!model.status.isEmpty())paragraph(c,model.status,52,438,345,5,PAPER,24);
+            paragraph(c,row.hint,56,418,365,6,MUTED,24);
+        }else if(!model.status.isEmpty())paragraph(c,model.status,56,402,365,6,MUTED,24);
         if(model.waiting||model.rows.size()<=2){
             if(model.waiting){
-                art.text(c,model.progress<0?"Please wait":(model.progress/10)+"%",art.script,
-                        73,570,176,620,INK);
-                c.drawRect(573,209,1171,223,art.fill(0x26201620));
-                float length=model.progress<0?60:598*Math.max(0,Math.min(1000,model.progress))/1000f;
-                c.drawRect(573,209,573+length,223,art.fill(CHERRY));
-                paragraph(c,model.intro,574,281,598,4,PLUM,27);
-            }else paragraph(c,model.intro,565,138,625,7,INK,29);
+                art.text(c,model.progress<0?"Please wait":(model.progress/10)+"%",art.body,54,561,176,620,LABEL);
+                c.drawRoundRect(561,207,1195,215,4,4,art.fill(0x19201620));
+                float length=model.progress<0?60:634*Math.max(0,Math.min(1000,model.progress))/1000f;
+                c.drawRoundRect(561,207,561+length,215,4,4,art.fill(EMPHASIS));
+                paragraph(c,model.intro,562,277,624,5,LABEL,27);
+            }else paragraph(c,model.intro,562,125,626,8,LABEL,27);
         }else if(!model.intro.isEmpty()){
-            art.text(c,model.intro,art.body,24,557,top-17,644,CHERRY);
+            art.text(c,model.intro,art.body,22,560,top-16,644,EMPHASIS);
         }
     }
     @Override protected void onDraw(Canvas c){
-        c.drawColor(PAPER);
+        c.drawColor(CANVAS);
         if(model==null)return;
         c.save();c.translate(originX,originY);c.scale(unit,unit);
+        art.section(c);
         if(model.cover){
-            art.cover(c);
-            art.polygon(c,INK,64,541,512,541,501,593,53,593);
-            art.center(c,model.caption,art.display,28,282,576,410,PAPER);
+            Entry row=model.rows.get(current);
+            art.text(c,current==0?model.caption:row.name,art.body,46,55,249,381,CANVAS);
+            paragraph(c,row.hint,57,306,365,6,MUTED,24);
+            art.text(c,"v1.1.0",art.body,19,57,588,312,0xffbdb6c2);
+            for(float y:new float[]{top+step+7,top+step*7+21})
+                c.drawLine(540,y,1220,y,art.line(0x25201620,1));
         }else sectionTitle(c);
-        c.drawRect(-originX/unit,639,(getWidth()-originX)/unit,(getHeight()-originY)/unit,art.fill(INK));
-        c.drawRect(-originX/unit,636,(getWidth()-originX)/unit,640,art.fill(PINK));
+        c.drawRect(-originX/unit,639,(getWidth()-originX)/unit,(getHeight()-originY)/unit,art.fill(PANEL));
+        c.drawLine(-originX/unit,639,(getWidth()-originX)/unit,639,art.line(0x22ffffff,1));
         float cap=model.editor?640:820;
         String footer=model.summary;
         if(!model.editor&&!model.cover&&!model.waiting&&model.rows.size()<=2)footer=model.status;
-        art.text(c,footer,art.body,24*scaleText,48,689,cap,PAPER);
+        art.text(c,footer,art.body,22*scaleText,55,688,cap,0xffe1dce3);
         c.restore();
     }
 }

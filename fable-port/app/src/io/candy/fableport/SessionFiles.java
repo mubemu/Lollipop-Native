@@ -24,19 +24,29 @@ final class SessionFiles {
     static final String MODULE="liblollipop.so", EXE="default.xex";
     static final String BUSY="A game session is already running.";
     static final String WRONG="This card and this version do not match.";
-    static final String MISSING="Prepare game/default.xex, AshGame and Engine on the microSD card.";
-    static final String SIDECAR="Place the matching liblollipop.so in LollipopNative/arm64 on the card.";
+    static final String MISSING="The game files on this microSD card are missing or incomplete.";
+    static final String SIDECAR="Your game files are ready. Finish building the game on this device.";
     static final int BUFFER=256*1024;
 
     static final class Identity {
-        final String title,exe,cache;
+        final String title,exe,cache,layout;
+        // Sorted, case-insensitive relative paths and sizes from the supported disc.
+        static final String DISC_LAYOUT="d804814969e752254bcafcd95147472a61863a004d274a71d10d1257a94391af";
         final long titleBytes,exeBytes;
+        final boolean localBuild;
         Identity(String title,long titleBytes,String exe,long exeBytes,String cache) {
-            for(String hash:new String[]{title,exe,cache})
+            this(title,titleBytes,exe,exeBytes,cache,false,DISC_LAYOUT);
+        }
+        Identity(String title,long titleBytes,String exe,long exeBytes,String cache,boolean localBuild,String layout) {
+            for(String hash:new String[]{title,exe,cache,layout})
                 if(hash==null || !hash.matches("[0-9a-f]{64}"))throw new IllegalArgumentException("Invalid digest");
             if(titleBytes<64 || exeBytes<=0)throw new IllegalArgumentException("Invalid package identity");
             this.title=title; this.exe=exe; this.cache=cache;
             this.titleBytes=titleBytes; this.exeBytes=exeBytes;
+            this.localBuild=localBuild;this.layout=layout;
+        }
+        Path module(Path root){
+            return root.resolve("arm64").resolve(localBuild ? "local-"+title+".so" : MODULE);
         }
     }
 
@@ -130,7 +140,7 @@ final class SessionFiles {
         for(byte x:digest)b.append(digits.charAt((x&255)>>4)).append(digits.charAt(x&15));
         return b.toString();
     }
-    private static void verify(Path source,long expected,String hash,boolean elf,FileChannel out)
+    static void verify(Path source,long expected,String hash,boolean elf,FileChannel out)
             throws IOException {
         check(regular(source) && Files.size(source)==expected,WRONG);
         MessageDigest md;
@@ -161,13 +171,14 @@ final class SessionFiles {
                 && header[16]==3 && header[17]==0 && (header[18]&255)==183 && header[19]==0,
                 "Expected an Android ARM64 shared library.");
     }
-    private static void content(Path root,Identity spec,boolean full) throws IOException {
+    private static void content(Path root,Identity spec,boolean inventory) throws IOException {
         Path game=root.resolve("game");
         check(directory(root) && directory(game) && directory(game.resolve("AshGame")) &&
               directory(game.resolve("Engine")) && regular(game.resolve(EXE)),MISSING);
-        check(directory(root.resolve("arm64")) && regular(root.resolve("arm64").resolve(MODULE)),SIDECAR);
+        if(inventory)check(spec.layout.equals(BuildReceipt.layout(game)),MISSING);
+        check(directory(root.resolve("arm64")) && regular(spec.module(root)),SIDECAR);
         check(Files.size(game.resolve(EXE))==spec.exeBytes,WRONG);
-        if(full)verify(game.resolve(EXE),spec.exeBytes,spec.exe,false,null);
+        verify(game.resolve(EXE),spec.exeBytes,spec.exe,false,null);
     }
     private static void discardTemp(Path p) throws IOException {
         if(!regular(p))return;
@@ -308,7 +319,7 @@ final class SessionFiles {
             content(root,spec,true);
             Path modules=folder(noBackup,"native");
             Path destination=folder(modules,spec.title).resolve(MODULE);
-            stage(root.resolve("arm64").resolve(MODULE),destination,spec);
+            stage(spec.module(root),destination,spec);
             prunePrior(modules,spec.title);
             String token=UUID.randomUUID().toString();
             Files.write(ticket,record(token,volume,spec).getBytes(StandardCharsets.US_ASCII),
@@ -331,6 +342,7 @@ final class SessionFiles {
             Path modules=noBackup.resolve("native"),target=modules.resolve(spec.title),module=target.resolve(MODULE);
             check(directory(modules) && directory(target) && regular(module)
                   && Files.size(module)==spec.titleBytes && !module.toFile().canWrite(),WRONG);
+            verify(module,spec.titleBytes,spec.title,true,null);
             Path cache=graphicsCache(noBackup,spec.cache);
             Path user=persistent ? folder(folder(noBackup,"saves"),"player1")
                 : Files.createTempDirectory(folder(temporary,"sessions"),"run-");

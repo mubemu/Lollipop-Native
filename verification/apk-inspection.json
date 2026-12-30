@@ -4,29 +4,49 @@
     31,
     35
   ],
-  "apk_bytes": 9390108,
-  "apk_sha256": "5057ae348477c742b47f92b97a7ec2f76b0a5813e03acea805be678f71587724",
+  "apk_bytes": 54685074,
+  "apk_sha256": "75e45aa7be587c9d9c6b11385ddd3bfd6d8dfd2dc68484e38a87c06fca4d594a",
+  "build_recipe": "deb630a1582ccdbff18038a116202ae7a220790622f03166c7809ec741a3ce41",
   "debuggable": false,
   "driver_sha256": "7d346e7d60734989515a7f126af348a314f6ca4ea2ac1ab6979a44289dda266a",
   "entries": {
-    "AndroidManifest.xml": "590d5e801d84541716580bbbf44903e4fd58168977251a3bb32ed0838e980299",
+    "AndroidManifest.xml": "a881e7d7fc43eac80c7c5fb27362182700940173a73b10b20a0178e27d38855a",
     "assets/NOTICE.txt": "264c5540be69a135ed0923fda515e611ffc670279d682cd89eb765c7a66c2037",
     "assets/drivers/LICENSES.txt": "7de1872523aecd541095f8897185e986f26144558c78b58b9f4c2beffa4d57f6",
     "assets/drivers/README.txt": "639a196aaa90633800267ae88ceeda708de64711ccb61e4eb4de3cbae1d20cf5",
     "assets/drivers/libvulkan_freedreno.so": "7d346e7d60734989515a7f126af348a314f6ca4ea2ac1ab6979a44289dda266a",
     "assets/drivers/meta.json": "de23abbcefdbd0db7ddc6d11de3b9863fe248f70528bc982baa345820edfda28",
+    "assets/ondevice/GENERATOR-NOTICE.txt": "ab4b5d0f9f374500aa43ea4e3204ebbcf08febdd49437fb18b55dd7897c8c487",
+    "assets/ondevice/NOTICE.txt": "f00eccd2f5f452282acc1113923e40edc2abc06631f9d69d74beed1f8a83493d",
+    "assets/ondevice/compiler.json": "a5ffb4947b830c98e47577710ddf2d7760abfb3bee9704dcb0da5a2e944f40dd",
+    "assets/ondevice/compiler.zip": "d039d27b3d47cbd325b675662a5ef01aa11dcb1e650421c2d3a3c907d45df352",
+    "assets/ondevice/generator.zip": "a9c2ae62b9d82a8c211d761106140c42e20d4df38508e56c8f5e71fc27b574af",
+    "assets/ondevice/link.zip": "8c5bf76e2f99e73596f42d813a36d569f7a89c19a449794cc44cc9f07cdb744c",
     "assets/type/Barlow-SemiBold.ttf": "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5",
     "assets/type/BarlowCondensed-BlackItalic.ttf": "e1ed5d7e50c6a4498454d40509ce2362384a2c7870df3418fdbd010f81dffad3",
     "assets/type/BarlowCondensed-ExtraBold.ttf": "724c9c25952d5f4a2d87185d9767aa006144c5f0d944dc05bf7d5d603551c260",
-    "classes.dex": "7237c4ca7f205338430490e6872ac0f1c61ee825a0cc67aa8cbac71f0cc1207a",
+    "classes.dex": "b2784d6c6906cf67a1c8f4e2d77f712eda49dca357719e3fe516ae36aec317fe",
     "lib/arm64-v8a/libSDL3.so": "c502fbe2f886590de7557cd953ccf2885863fa6902b17133458ef4b36082dbf1",
     "lib/arm64-v8a/libc++_shared.so": "c4c2fe5cbcb1fba0003a31fc7ab29a9bb12df6cc187ec45a806462540e83d93b",
     "lib/arm64-v8a/libfile_redirect_hook.so": "b59fceac74e343e10d6dc9c9a6b5a06b5b1786a51cb448f9fc9bee3ebce6c9f6",
     "lib/arm64-v8a/libgsl_alloc_hook.so": "2cc341ee0485dd8611a338755cd5c0fc049c49433f0681a865e9fbaa4204c641",
     "lib/arm64-v8a/libhook_impl.so": "66a5c46570ca69ddff2534e9ef80308888bdbc0804f21b0925072740612f0082",
+    "lib/arm64-v8a/libllvm.so": "c8f5247c556f9f13b7112b3637d7a77bcf144d72cb937d0fc6ffbaaad8b5434f",
     "lib/arm64-v8a/libmain_hook.so": "b639d0ba5a1f40deb1b82da48e46f3bd5bab7156858d612528371d6535255fdb",
+    "lib/arm64-v8a/librexapp.so": "e5d15dbdc977f247cab5a50daf097e4fe6e1954b647843fb11a84c67cb2084c7",
+    "lib/arm64-v8a/librexapu.so": "0c4d900f5ca0a6f41c1ae258b4c4e24e300b2895fb86d8af5dc85c3377237cf6",
+    "lib/arm64-v8a/librexbase.so": "640a8fdca3d850f5459797e702a49a95890a6d56f134de3d0e6a8a48ba3dc1c7",
+    "lib/arm64-v8a/librexfilesystem.so": "e9a85c729e8819ac8be2c52101fcf84af955ae7aa233d42e6025cccfce3a3373",
+    "lib/arm64-v8a/librexglue_cli.so": "a4f4c6e68e270d20c9c96204063e65695311f34baca8635cfd54c2c097444411",
     "lib/arm64-v8a/librexgpu-xenos.so": "4d7a4e197d53a589941c5959416dd33a8601b18217b1f3883a05826af8580583",
-    "lib/arm64-v8a/librexruntime.so": "f8e7dc7b5b090e9833e67be8a92289cbfd8be8ed3b14d1f53dd157dfacde77eb",
+    "lib/arm64-v8a/librexgpu.so": "ceeaf4e4e7b96e07e71ab96e63ae30c14571a463ff4d7f63a19ee1af508b1be9",
+    "lib/arm64-v8a/librexhid.so": "dd63efb0931859d54753b505ccf7d8273aac26b5d5d88b1aa6a4974c9db15849",
+    "lib/arm64-v8a/librexkernel.so": "bd162cdf115deb379b063c229dfc66aa3ec5b90bb7ce8355c5e2b15fe1864cdb",
+    "lib/arm64-v8a/librexppc.so": "6eff64ad9c36fdcf2160eeb1cbb39a841dd410e916508e42d0ad6408938fb4e2",
+    "lib/arm64-v8a/librexruntime.so": "3c07020d52759274b334b271216a8b6f4bda5e537efbe10cdb8c71e2ca45046e",
+    "lib/arm64-v8a/librexui.so": "14770a85511bd14e445fcfda0d75bbee871dc3c6ea87ab83960b23788a6a18fe",
+    "lib/arm64-v8a/librexxam.so": "81ec2a6a4da605b106905b9a17737e6803dfcc0bc7cb5086ca778f315f49e2cc",
+    "lib/arm64-v8a/librexxbdm.so": "a177dd2b62f180afe9f484069ba52b28aa633aa72bf97c4dd5c3597499ff3e3e",
     "res/drawable/candy_back.xml": "c5f50798a715e36191350395cb2fcc82a75a288ed7d0476151afa21db3d8572a",
     "res/drawable/candy_front.xml": "922361e5ea3033d5c6d783bb758f13b5c6c559e22456ac652c55966de0993b40",
     "res/drawable/candy_ink.xml": "09adb6297f1b65e4e622db967027a02df8139fa4103950a1bfb919b4351d153c",
@@ -124,25 +144,19 @@
       ],
       "sha256": "66a5c46570ca69ddff2534e9ef80308888bdbc0804f21b0925072740612f0082"
     },
-    "liblollipop.so": {
+    "libllvm.so": {
       "alignment": [
-        16384,
         16384,
         16384,
         16384
       ],
-      "bytes": 49354096,
+      "bytes": 89788016,
       "needed": [
-        "librexruntime.so",
-        "libSDL3.so",
-        "libandroid.so",
-        "liblog.so",
         "libdl.so",
         "libm.so",
-        "libc++_shared.so",
         "libc.so"
       ],
-      "sha256": "acf2d7b5b45558e1d7316206603680e3ad28e044329413cd9b1aa41611ab7c14"
+      "sha256": "c8f5247c556f9f13b7112b3637d7a77bcf144d72cb937d0fc6ffbaaad8b5434f"
     },
     "libmain_hook.so": {
       "alignment": [
@@ -161,6 +175,97 @@
         "libc.so"
       ],
       "sha256": "b639d0ba5a1f40deb1b82da48e46f3bd5bab7156858d612528371d6535255fdb"
+    },
+    "librexapp.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 198416,
+      "needed": [
+        "librexkernel.so",
+        "librexppc.so",
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "e5d15dbdc977f247cab5a50daf097e4fe6e1954b647843fb11a84c67cb2084c7"
+    },
+    "librexapu.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 71336,
+      "needed": [
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "0c4d900f5ca0a6f41c1ae258b4c4e24e300b2895fb86d8af5dc85c3377237cf6"
+    },
+    "librexbase.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 1993696,
+      "needed": [
+        "libdl.so",
+        "liblog.so",
+        "libandroid.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libc.so"
+      ],
+      "sha256": "640a8fdca3d850f5459797e702a49a95890a6d56f134de3d0e6a8a48ba3dc1c7"
+    },
+    "librexfilesystem.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 347400,
+      "needed": [
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "e9a85c729e8819ac8be2c52101fcf84af955ae7aa233d42e6025cccfce3a3373"
+    },
+    "librexglue_cli.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 2451832,
+      "needed": [
+        "librexapp.so",
+        "librexkernel.so",
+        "librexppc.so",
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "a4f4c6e68e270d20c9c96204063e65695311f34baca8635cfd54c2c097444411"
     },
     "librexgpu-xenos.so": {
       "alignment": [
@@ -181,6 +286,75 @@
       ],
       "sha256": "4d7a4e197d53a589941c5959416dd33a8601b18217b1f3883a05826af8580583"
     },
+    "librexgpu.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 147616,
+      "needed": [
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "ceeaf4e4e7b96e07e71ab96e63ae30c14571a463ff4d7f63a19ee1af508b1be9"
+    },
+    "librexhid.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 205504,
+      "needed": [
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "dd63efb0931859d54753b505ccf7d8273aac26b5d5d88b1aa6a4974c9db15849"
+    },
+    "librexkernel.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 2192712,
+      "needed": [
+        "librexppc.so",
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "bd162cdf115deb379b063c229dfc66aa3ec5b90bb7ce8355c5e2b15fe1864cdb"
+    },
+    "librexppc.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 134432,
+      "needed": [
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "6eff64ad9c36fdcf2160eeb1cbb39a841dd410e916508e42d0ad6408938fb4e2"
+    },
     "librexruntime.so": {
       "alignment": [
         16384,
@@ -198,7 +372,60 @@
         "libc++_shared.so",
         "libc.so"
       ],
-      "sha256": "f8e7dc7b5b090e9833e67be8a92289cbfd8be8ed3b14d1f53dd157dfacde77eb"
+      "sha256": "3c07020d52759274b334b271216a8b6f4bda5e537efbe10cdb8c71e2ca45046e"
+    },
+    "librexui.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 427560,
+      "needed": [
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "14770a85511bd14e445fcfda0d75bbee871dc3c6ea87ab83960b23788a6a18fe"
+    },
+    "librexxam.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 701880,
+      "needed": [
+        "librexppc.so",
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "81ec2a6a4da605b106905b9a17737e6803dfcc0bc7cb5086ca778f315f49e2cc"
+    },
+    "librexxbdm.so": {
+      "alignment": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "bytes": 141904,
+      "needed": [
+        "librexppc.so",
+        "librexbase.so",
+        "libm.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ],
+      "sha256": "a177dd2b62f180afe9f484069ba52b28aa633aa72bf97c4dd5c3597499ff3e3e"
     },
     "libvulkan_freedreno.so": {
       "alignment": [
@@ -225,6 +452,6 @@
   "permissions": [],
   "same_cert_as_previous": true,
   "v3_signer_sha256": "04108d8b2115af0051f7ae54a1b3770f24d87bd89f6222223f5ac35fbe2e4877",
-  "version": "1.0.0",
-  "versionCode": 100
+  "version": "1.1.0",
+  "versionCode": 110
 }

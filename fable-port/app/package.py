@@ -8,12 +8,22 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import zipfile
 
 APP=Path(__file__).resolve().parent
 ROOT=APP.parent
 PACKAGE="io.candy.fableport"
+sys.path.insert(0,str(ROOT/"ondevice"))
+import bundle
+VERSION="1.1.0"
+CODE=110
+LEGACY_SHA="acf2d7b5b45558e1d7316206603680e3ad28e044329413cd9b1aa41611ab7c14"
+LEGACY_BYTES=49354096
+TOOLS=("libllvm.so","librexglue_cli.so")+tuple("librex"+part+".so" for part in
+       "app apu base filesystem gpu hid kernel ppc ui xam xbdm".split())
+MOBILE_ASSETS={bundle.DATA+n for n in (*bundle.ZIPS,"compiler.json","NOTICE.txt","GENERATOR-NOTICE.txt")}
 TITLE="liblollipop.so"
 LIBS=("libSDL3.so","librexruntime.so","librexgpu-xenos.so","libc++_shared.so",
       "libmain_hook.so","libhook_impl.so","libfile_redirect_hook.so","libgsl_alloc_hook.so")
@@ -151,7 +161,8 @@ def license_text(ndk):
     return "\n\n".join(blocks).encode("utf8")
 
 
-def build_info(title,size,key,volume,version):
+def build_info(title,size,key,volume,version,recipe):
+    check(bool(re.fullmatch(r'[0-9a-f]{64}',recipe)),'Build recipe must be a SHA-256 digest')
     check(all(re.fullmatch(r"[0-9a-f]{64}",v) for v in (title,key)),"Invalid build digest")
     check(type(size) is int and 64<=size<2**32 and type(version) is int and 1<=version<=2100000000,
           "Invalid version or module length")
@@ -160,6 +171,7 @@ def build_info(title,size,key,volume,version):
           f'    static final String TITLE_SHA="{title}", XEX_SHA="{XEX_SHA}";\n'
           f'    static final long TITLE_LENGTH={size}L, XEX_LENGTH={XEX_LENGTH}L;\n'
           f'    static final String CACHE_KEY="{key}", VOLUME="{volume}";\n'
+          f'    static final String RECIPE="{recipe}";\n'
           f'    static final String DRIVER_SHA="{HAL_SHA}";\n'
           f'    static final long DRIVER_BYTES={HAL_LENGTH}L;\n'
           f'    static final int VERSION={version};\n}}\n')
@@ -194,15 +206,19 @@ def java_sources(work,identity):
     return [*(sources/k for k in ("Card.java","LauncherActivity.java","GameActivity.java","SessionFiles.java","SaveTransfer.java",
              "RadarModel.java","RadarView.java","ThorScreen.java","FramePanel.java","ThorShortcut.java",
              "Brand.java","MenuArt.java","ReleaseMenu.java","CocoonShortcut.java","XendroidFolder.java",
-             "AtomicRecord.java","DriverChoice.java","PlayerOptions.java")),
+             "AtomicRecord.java","BuildReceipt.java","DriverChoice.java","PlayerOptions.java")),
+            *bundle.java_sources(),
             *(ROOT/"importer/src/io/candy/fableport"/k for k in
               ("Disc.java","IsoIndex.java","IsoImport.java","IsoPicker.java","ImportFlow.java")),
             dest/manager.name,dest/activity.name,dest/"BuildInfo.java",
             *(p for p in sorted(sdl.rglob("*.java")) if p not in (manager,activity))]
 
 
-def compile_java(work,java,jar,identity):
+def compile_java(work,java,jar,identity,profile):
     sources=java_sources(work,identity)
+    mobile=work/"generated/MobileProfile.java"
+    mobile.write_text(profile,encoding="ascii")
+    sources.append(mobile)
     target=work/"classes"
     target.mkdir()
     run(java/"bin/javac.exe","-J-XX:ActiveProcessorCount=2","-nowarn","--release","11",
@@ -217,37 +233,29 @@ def inventory(apk,signed=False):
             name=i.filename
             check(name not in result and not i.is_dir(),"Duplicate or unexpected directory entry")
             check(name in {"AndroidManifest.xml","resources.arsc","classes.dex",NOTICE} or
-                  name in {NATIVE+lib for lib in LIBS} or RESOURCE.fullmatch(name) or name in ASSETS or
+                  name in {NATIVE+lib for lib in LIBS+TOOLS} or RESOURCE.fullmatch(name) or name in ASSETS|MOBILE_ASSETS or
                   (signed and SIGNED_META.fullmatch(name)),"Unexpected APK entry "+name)
             check(i.file_size>0 and not i.flag_bits&1,"Empty or inaccessible APK entry")
             if name.startswith(NATIVE):
                 check(i.compress_type==zipfile.ZIP_DEFLATED,"Native extraction requires compressed libraries")
             with z.open(i) as f:result[name]=stream_sha(f)
-    check(set(result)>={"AndroidManifest.xml","resources.arsc","classes.dex",NOTICE,*(NATIVE+s for s in LIBS)}
-          and ASSETS<=set(result) and result["assets/drivers/"+HAL]==HAL_SHA
+    check(set(result)>={"AndroidManifest.xml","resources.arsc","classes.dex",NOTICE,*(NATIVE+s for s in LIBS+TOOLS)}
+          and (ASSETS|MOBILE_ASSETS)<=set(result) and result["assets/drivers/"+HAL]==HAL_SHA
           and sum(bool(RESOURCE.fullmatch(k)) for k in result)>=5,"Incomplete Android package")
     return {k:v for k,v in result.items() if not SIGNED_META.fullmatch(k)}
 
-def sidecar(title,destination,info):
-    root=destination/"SD-card/LollipopNative/arm64"
-    root.mkdir(parents=True,exist_ok=False)
-    copy=root/TITLE
-    shutil.copyfile(title,copy)
-    check(copy.stat().st_size==info["bytes"] and sha(copy)==info["sha256"],"SD sidecar copy changed")
-    return copy
-
-
-def verify_set(apk,receipt,sidecar_file):
+def verify_set(apk,receipt):
     r=json.loads(receipt.read_text(encoding="utf8"))
-    check(r["package"]==PACKAGE and r["abi"]=="arm64-v8a","Wrong release manifest")
-    check(r["sd_root"]==SD_ROOT and r["title_path"]=="arm64/"+TITLE and
-          r["xex"]=={"sha256":XEX_SHA,"bytes":XEX_LENGTH},"Wrong SD inventory")
+    check(r["package"]==PACKAGE and r["abi"]=="arm64-v8a" and r["version"]==CODE,"Wrong release manifest")
+    check(r["sd_root"]==SD_ROOT and r["xex"]=={"sha256":XEX_SHA,"bytes":XEX_LENGTH},"Wrong SD inventory")
     check(r["apk_entries"]==inventory(apk,signed=True),"APK payload differs from checked unsigned package")
     check(set(r["libraries"])==set(LIBS) and all(r["libraries"][lib]["sha256"]==r["apk_entries"][NATIVE+lib]
           for lib in LIBS),"Native payload digest mismatch")
-    check(sidecar_file.name==TITLE and sha(sidecar_file)==r["title"]["sha256"] and
-          sidecar_file.stat().st_size==r["title"]["bytes"],"Wrong sidecar")
-    print("PASS exact APK payload, separate matching ARM64 sidecar and SD layout",flush=True)
+    with zipfile.ZipFile(apk) as z:
+        payload={n:z.read(n) for n in sorted(MOBILE_ASSETS|{NATIVE+t for t in TOOLS})}
+        key,_=bundle.profile(payload,r['libraries'])
+        check(key==r['recipe'] and key.encode() in z.read('classes.dex'),'Build recipe mismatch')
+    print("PASS APK payload, signed build kit, game-free offline installer and storage layout",flush=True)
 
 
 def portable_recipe_schema(packed):
@@ -298,14 +306,15 @@ def package(args):
     ndk=args.ndk.resolve()
     llvm=ndk/"toolchains/llvm/prebuilt/windows-x86_64"
     reader=llvm/"bin/llvm-readelf.exe"
-    title=args.title.resolve()
-    check(title.name==TITLE,"Use the final PC-linked liblollipop.so")
-    title_info=elf(title,reader,True)
+    check(args.version_code==CODE,"Unexpected release version")
     runtime=args.runtime.resolve()
     libraries={name:runtime/name for name in LIBS}
     libraries["libc++_shared.so"]=llvm/"sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
     notice=license_text(ndk)
     extra=release_assets()
+    mobile=bundle.assemble(ndk)
+    check(set(mobile)==MOBILE_ASSETS|{NATIVE+t for t in TOOLS},"Unexpected mobile compiler files")
+    extra.update(mobile)
     check(not out.exists(),"Choose a fresh output directory")
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="fable-package-") as temp:
@@ -318,8 +327,9 @@ def package(args):
             run(llvm/"bin/llvm-strip.exe","--strip-unneeded","-o",dest,path)
             lib_info[name]=elf(dest,reader)
         key=shader_schema()
-        source=build_info(title_info["sha256"],title_info["bytes"],key,args.volume,args.version_code)
-        classes=compile_java(work,args.java,jar,source)
+        recipe,profile=bundle.profile(mobile,lib_info)
+        source=build_info(LEGACY_SHA,LEGACY_BYTES,key,args.volume,args.version_code,recipe)
+        classes=compile_java(work,args.java,jar,source,profile)
         with zipfile.ZipFile(work/"classes.jar","w") as z:
             for f in sorted(classes.rglob("*.class")):add(z,f.relative_to(classes).as_posix(),f.read_bytes())
         dex=work/"dex"
@@ -332,7 +342,7 @@ def package(args):
         raw=work/"raw.apk"
         run(bt/"aapt2.exe","link","-I",jar,"--manifest",APP/"AndroidManifest.xml",
             "--min-sdk-version","31","--target-sdk-version","35","--replace-version","--version-code",args.version_code,
-            "--version-name","1.0.0","-o",raw,work/"resources.zip")
+            "--version-name",VERSION,"-o",raw,work/"resources.zip")
         with zipfile.ZipFile(raw,"a") as z:
             add(z,"classes.dex",(dex/"classes.dex").read_bytes())
             add(z,NOTICE,notice)
@@ -346,21 +356,19 @@ def package(args):
               f"launchable-activity: name='{PACKAGE}.LauncherActivity'" in badging and
               ("minSdkVersion:'31'" in badging or "sdkVersion:'31'" in badging) and "targetSdkVersion:'35'" in badging and
               "native-code: 'arm64-v8a'" in badging and "uses-permission:" not in badging and
-              "versionName='1.0.0'" in badging and "application-label:'Lollipop Native'" in badging,
+              f"versionName='{VERSION}'" in badging and "application-label:'Lollipop Native'" in badging,
               "Unexpected app identity, SDK level, permission or ABI")
         entries=inventory(aligned)
         check(entries[NOTICE]==hashlib.sha256(notice).hexdigest(),"Notices changed")
-        staged=sidecar(title,out,title_info)
         receipt=out/"sideload.json"
         receipt.write_text(json.dumps(dict(package=PACKAGE,abi="arm64-v8a",version=args.version_code,
-            launcher=PACKAGE+"/.LauncherActivity",sd_root=SD_ROOT,title_path="arm64/"+TITLE,
+            launcher=PACKAGE+"/.LauncherActivity",sd_root=SD_ROOT,recipe=recipe,
             volume=args.volume,game_root="game",xex={"sha256":XEX_SHA,"bytes":XEX_LENGTH},
-            title=title_info,libraries=lib_info,cache_key=key,upstream=UPSTREAM,apk_entries=entries,
+            libraries=lib_info,cache_key=key,upstream=UPSTREAM,apk_entries=entries,
             unsigned_sha256=sha(aligned)),indent=2)+"\n",encoding="utf8")
-        verify_set(aligned,receipt,staged)
+        verify_set(aligned,receipt)
         print("Unsigned aligned APK",aligned)
-        print("SD sidecar",staged)
-        print("Module SHA-256",title_info["sha256"])
+        print("Android installer recipe",recipe)
 
 
 def main():
@@ -369,17 +377,16 @@ def main():
     parser.add_argument("--ndk",type=Path)
     parser.add_argument("--java",type=Path)
     parser.add_argument("--runtime",type=Path,default=SDK/"out/linux-arm64")
-    parser.add_argument("--title",type=Path)
     parser.add_argument("--out",type=Path)
     parser.add_argument("--volume",default="")
-    parser.add_argument("--version-code",type=int,default=100)
-    parser.add_argument("--verify",nargs=3,type=Path,metavar=("APK","RECEIPT","SIDECAR"),
-                        help="Check payload hashes and SD files. Verify the APK signature separately.")
+    parser.add_argument("--version-code",type=int,default=CODE)
+    parser.add_argument("--verify",nargs=2,type=Path,metavar=("APK","RECEIPT"),
+                        help="Check payload and build kit hashes. Verify the APK signature separately.")
     args=parser.parse_args()
     if args.verify:verify_set(*args.verify)
     else:
-        if not all((args.sdk,args.ndk,args.java,args.title,args.out)):
-            parser.error("provide --sdk --ndk --java --title --out")
+        if not all((args.sdk,args.ndk,args.java,args.out)):
+            parser.error("provide --sdk --ndk --java --out")
         package(args)
 
 

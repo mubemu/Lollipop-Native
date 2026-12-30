@@ -12,7 +12,7 @@ Three ideas were compared at the concept stage. Only the raspberry spiral went i
 | Wrapped sweet | The twisted ends would make a distinctive wide mark. | A circular Android mask leaves less room for the center of a wide wrapper. |
 | Raspberry spiral with a gold glint | The disc, angled stick and open spiral read together in a square. | Selected. The spiral survives in one color and the glint gives the full-color version a point of emphasis. |
 
-![The spiral icon under circular, rounded-square and monochrome launcher masks](UI-previews/mask-review.png)
+![The spiral icon under circular, rounded-square and monochrome launcher masks](https://github.com/mubemu/Lollipop-Native/blob/0e7bdbd3ae6bc7b8a0466525bd4d0bcb16c5fb46/UI-previews/mask-review.png)
 
 The artwork starts with eleven filled vector paths in `candy.json`. The exporter builds separate Android foreground and background layers, a monochrome themed icon, a 2048 × 2048 icon master, a compact symbol, a transparent stacked logo and horizontal lettering. The splash, lower-screen and repository artwork use the same symbol. The mask proof above is a static preview.
 

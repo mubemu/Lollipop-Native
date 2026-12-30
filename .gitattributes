@@ -10,3 +10,5 @@
 /source/gct/LICENSE -text
 /source/title/src/combat_timing.cpp -text
 /verification/apk-inspection.json -text
+/notices/ondevice/*.txt -text -whitespace
+/docs/1.0.0/apk-inspection.json -text whitespace=cr-at-eol

@@ -40,7 +40,10 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
     private boolean recovering,driverMissing;
     private Thread task;
     private Intent prepared;
-    private ImportFlow transfer;
+    private MobileSetup transfer;
+    private boolean canBuild;
+    private int setupSerial;
+    private long startedAt;
     private int picker,done=-1,stick;
     private String detail="",message="",stage="",jobTitle="",lastDriver="";
     private Driver driver=Driver.SYSTEM;
@@ -181,7 +184,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
     }
     private void layoutSaves(Model m){
         m.title="Save data";m.caption="Active  /  "+profile();m.intro=lastSaved();
-        m.summary=message.isEmpty()?"Device storage    /    Lollipop Native    /    Player 1":message;
+        m.summary=message.isEmpty()?"Device storage    ·    Player 1":message;
         m.add("Local save","Recommended","Keep your progress on this device. Export a backup before uninstalling.")
                 .checked(local());
         m.add("Temporary session","Start fresh each session. Your local progress stays on the device.").checked(!local());
@@ -215,9 +218,24 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
                 "Choose the bundled driver on recognized devices and System elsewhere.");
     }
     private void layoutHome(Model m){
-        m.cover=true;m.title="Main menu";m.summary=message.isEmpty()?summary():message;
-        m.caption=prepared!=null?"READY   /   microSD   /   "+profile():canImport?"INSTALL FROM ISO":"CHECK GAME STORAGE";
-        for(int i=0;i<HOME.length;i++)m.add(i==0&&prepared==null?(canImport?"Set up game":"Check card"):HOME[i],"");
+        m.cover=true;m.title="Main menu";
+        m.caption=prepared!=null?"Ready to play":canImport?"First setup":canBuild?"Finish setup":"Check your card";
+        String first=prepared!=null?(local()?(slot.modified==0?"Progress will be saved on this device.":lastSaved()):"Temporary session. Progress will not be saved."):
+                canImport?"Select your Xbox 360 ISO on the microSD card. The game will build on this device.":
+                canBuild?"Your game files are installed. Continue the build from the last completed step.":
+                "Insert the microSD card that holds your game, then check again.";
+        String[] hints={first,
+            "Adjust resolution, effects and character detail.",
+            "Choose a frame rate and adjust motion smoothing.",
+            "Manage your progress, back up a save or import from Xendroid.",
+            "Choose the built-in Vulkan driver or the system driver.",
+            "Check storage, change the lower display or reset graphics.",
+            "View the app version, controls and credits.",
+            "Add a Play shortcut to your Cocoon home screen."};
+        for(int i=0;i<HOME.length;i++)
+            m.add(i==0&&prepared==null?(canImport?"Select ISO":canBuild?"Build game":"Check card"):HOME[i],hints[i]);
+        m.summary=canImport?"Free space needed    6 GiB on microSD    ·    1.5 GiB on device":
+                canBuild?"Keep the card inserted during setup.":message.isEmpty()?summary():message;
     }
     private Model layout(){
         Model m=new Model();m.id=page.name();
@@ -226,9 +244,9 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
             m.title=game?"Starting\ngame":picker!=0?"Choose\na file":transfer!=null?"Game\nsetup":jobTitle;
             m.intro=game?"Opening your game…":picker!=0?"Waiting for the Android file picker.":stage;
             m.progress=transfer==null?-1:done;
-            m.status=transfer==null?"":"Keep the microSD card inserted. You can resume from the same ISO.";
+            m.status=transfer==null?"":"Keep the app open and the card inserted. Completed work is saved if you pause.";
             if(transfer!=null&&!cancelling&&!finishing)m.add("Pause setup","You can resume later.");
-            m.summary=transfer==null?"Lollipop Native":finishing?"Finishing setup":"B to pause setup";
+            m.summary=transfer==null?"":finishing?"Finishing setup":"Your original ISO stays unchanged.";
         }else if(dialog!=null){
             m.id="message-"+dialog;m.title=dialog;m.intro=body;
             if(accepted!=null)m.add("Cancel","Leave everything as it is.");
@@ -244,20 +262,20 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
                 break;
             case DRIVERS:layoutDrivers(m);break;
             case SETTINGS:
-                m.title="Settings";m.caption="Lollipop Native";
-                m.add("Game storage",prepared!=null?"Ready":"Check card",detail);
+                m.title="Settings";m.caption="Device and storage";
+                m.add("Game storage",prepared!=null?"Ready":canImport?"Select ISO":canBuild?"Build game":"Check card",detail);
                 m.add("Lower display",options.value(PANEL),tip(PANEL,options,hasFrames)).adjustable();
                 m.add("FPS counter",options.value(FPS),tip(FPS,options,hasFrames)).adjustable();
                 m.add("Reset graphics and frames","Restore the release defaults. Driver and save settings stay unchanged.");
                 m.summary="Display changes are saved immediately.";break;
             case ABOUT:
-                m.title="About";m.caption="Lollipop Native   /   1.0.0";
+                m.title="About";m.caption="Version 1.1.0";
                 m.add("Game files","microSD","Installation and storage requirements.");
                 m.add("Frame generation",hasFrames?"Data ready":"Native fallback","How LSFG uses your existing resources.");
                 m.add("Graphics driver","Vulkan","Bundled driver, compatible hardware and safe recovery.");
                 m.add("Controls","How to open quick settings and use the lower screen.");
                 m.add("Credits and licenses","Open-source components, contributors and font credits.");
-                m.summary="Version 1.0.0     /     ARM64     /     Android 12 or newer";break;
+                m.summary="ARM64     ·     Android 12 or newer";break;
         }
         return m;
     }
@@ -273,7 +291,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         else if(busy())lower.scene(transfer!=null?ThorScreen.Scene.PREPARING:ThorScreen.Scene.STARTUP,
                 model.title.replace('\n',' '),transfer!=null?"Keep the game card inserted":"");
         else if(page==Page.HOME&&dialog==null)lower.scene(ThorScreen.Scene.MENU,
-                model.rows.get(i).name,prepared!=null?options.summary(hasFrames):"Game storage");
+                model.rows.get(i).name,prepared!=null?options.summary(hasFrames):model.caption);
         else lower.scene(ThorScreen.Scene.SETTINGS,model.title.replace('\n',' '),
                 model.rows.isEmpty()?"":model.rows.get(i).name);
     }
@@ -293,6 +311,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
                 if(index==0){
                     if(prepared!=null)play();
                     else if(canImport)pick(PICK_ISO);
+                    else if(canBuild)install(null);
                     else prepare();
                 }else if(index==7)notice("Cocoon",CocoonShortcut.request(this));
                 else open(Page.values()[index]);
@@ -309,8 +328,8 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
                 break;
             case DRIVERS:chooseDriver(index==DRIVERS.length?null:DRIVERS[index]);break;
             case SETTINGS:
-                if(index==0)ask("Game\nstorage",detail,canImport?"Choose ISO":"Check again",
-                        ()->{if(canImport)pick(PICK_ISO);else prepare();});
+                if(index==0)ask("Game\nstorage",detail,canImport?"Select ISO":canBuild?"Build game":"Check again",
+                        ()->{if(canImport)pick(PICK_ISO);else if(canBuild)install(null);else prepare();});
                 else if(index==3)ask("Restore\ndefaults?",
                         "Restore 720p, 30 game FPS with LSFG 2×, standard graphics and both displays. Saves and driver choices stay unchanged.",
                         "Restore defaults",()->{store(new PlayerOptions());notice("Defaults","Graphics and frame settings restored.");});
@@ -323,7 +342,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
     }
     private void about(int i){
         switch(i){
-            case 0:notice("Game files","Keep the game and matching arm64/liblollipop.so in the LollipopNative app folder on microSD. First setup accepts your supported USA / Europe disc image. Export local saves before uninstalling.");break;
+            case 0:notice("Game files","Select your supported USA / Europe Xbox 360 ISO on microSD. The game builds here. Allow 6 GiB free on the card and 1.5 GiB on the device. Export progress in Saves before uninstalling.");break;
             case 1:notice("Frame\ngeneration","LSFG generates intermediate frames using a verified Lossless.dll from your own copy of Lossless Scaling. Place it in LollipopNative/arm64 on microSD. Without it, the game uses its native rate.");break;
             case 2:notice("Drivers","MubEmu Turnip 360 1.0.0 uses Mesa Turnip 26.3.3 for Adreno. Runtime performance is unverified. If startup is interrupted, the next launch uses System until you choose a driver again.");break;
             case 3:notice("Controls","Use the D-pad or left stick, A to select and B to return. In game, use the lower-screen shortcut or the handheld Back button for frame settings. The system may reserve hardware keys.");break;
@@ -552,7 +571,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
     }
     private void prepare(){
         if(busy()||!alive())return;
-        prepared=null;canImport=false;hasFrames=false;message="";
+        prepared=null;canImport=false;canBuild=false;hasFrames=false;message="";
         recheckAfterPicker=false;
         final Driver wanted=DriverChoice.wanted(settings);
         start("Starting\nup","Checking the game on microSD…",()->{
@@ -562,7 +581,7 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
             Card candidate=null;
             try{
                 Card card=Card.select(this,null);candidate=card;
-                String ticket=SessionFiles.prepare(card.privateRoot(this),card.root,card.volume,Card.BUILD);
+                String ticket=SessionFiles.prepare(card.privateRoot(this),card.root,card.volume,card.identity(this));
                 boolean frames=false;
                 try{frames=SessionFiles.frameGen(card.privateRoot(this),card.root)!=null;}
                 catch(IOException|RuntimeException absent){ /* Native presentation remains available. */ }
@@ -577,25 +596,34 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
                     slot=latest;lastDriver=previous;recovering=pending;
                     driver=verified;driverMissing=verified!=wanted&&!pending;hasFrames=ready;
                     prepared=new Intent(this,GameActivity.class).putExtra("volume",card.volume).putExtra("ticket",ticket);
-                    detail="The game and matching module are ready on microSD. Checking again keeps your files and local progress.";
+                    long buildMs=settings.getLong("lastSetupMs",0);
+                    if(startedAt>0){
+                        buildMs=Math.max(1,android.os.SystemClock.elapsedRealtime()-startedAt);
+                        settings.edit().putLong("lastSetupMs",buildMs).apply();
+                        startedAt=0;
+                    }
+                    String elapsed=buildMs>0?String.format(java.util.Locale.ROOT,"Last setup session  %d:%02d. ",buildMs/60000,(buildMs/1000)%60):"";
+                    detail=elapsed+"Your game is ready on microSD. Checking again keeps your files and local progress.";
                     if(slot.pending){
                         direct=false;open(Page.SAVES);focus[Page.SAVES.ordinal()]=7;
                         notice("Save data","An import was interrupted. Choose Resume import to finish or Discard import to keep the current local save.");
                     }else if(recovering){
                         direct=false;message="Startup interrupted    /    System driver selected for recovery";
                     }else if(driverMissing)message="Driver unavailable    /    Using System";
-                    else if(!ready&&options.wantsFrames())message="Native "+options.rate()+" FPS    /    LSFG data missing    /    About → Frame generation";
+                    else if(!ready&&options.wantsFrames())message="Native "+options.rate()+" FPS    ·    LSFG data missing";
                 };
             }catch(IOException|RuntimeException problem){
                 String reason=problem instanceof IOException&&problem.getMessage()!=null?problem.getMessage():"Could not open game storage.";
                 boolean missing=candidate!=null&&SessionFiles.MISSING.equals(reason);
                 boolean empty=missing&&ImportFlow.canStart(candidate.root.resolve("game"));
+                boolean build=candidate!=null&&!empty&&MobileSetup.canBuild(candidate,reason);
                 return ()->{
-                    direct=false;slot=latest;lastDriver=previous;recovering=pending;canImport=empty;
-                    detail=empty?"Choose a USA or Europe Xbox 360 ISO for your microSD card.":
+                    startedAt=0;direct=false;slot=latest;lastDriver=previous;recovering=pending;canImport=empty;canBuild=build;
+                    detail=empty?"Choose your Xbox 360 ISO on microSD. The game builds here.":
+                            build?"Build from your installed files. Completed steps resume automatically.":
                             missing?"Game files are incomplete. Check the existing game folder.":reason;
                     message=detail;
-                    if(!empty)notice("Game\nstorage",detail);
+                    if(!empty&&!build)notice("Game\nstorage",detail);
                 };
             }
         });
@@ -607,36 +635,39 @@ public final class LauncherActivity extends Activity implements ReleaseMenu.Inpu
         }
     }
     private void install(Uri selected){
-        stage="Opening the selected ISO read-only…";done=-1;
+        stage=selected==null?"Checking the installed game…":"Opening your ISO…";done=-1;
         cancelling=false;finishing=false;
-        canImport=false;message="";prepared=null;
-        ImportFlow flow=new ImportFlow(update->{
-            Thread owner=Thread.currentThread();
+        canImport=false;canBuild=false;message="";prepared=null;
+        final int serial=++setupSerial;
+        startedAt=android.os.SystemClock.elapsedRealtime();
+        menu.setKeepScreenOn(true);
+        MobileSetup flow=new MobileSetup(update->{
             runOnUiThread(()->{
-                if(task!=owner||transfer==null||transfer.cancelled()||!alive())return;
+                if(serial!=setupSerial||transfer==null||transfer.cancelled()||!alive())return;
                 done=update.permille;
-                stage=update.label.replaceFirst(" +[0-9]+[.][0-9]+%\\n","\n");
+                stage=update.label;
                 finishing=update.finishing;redraw();
             });
         });
         transfer=flow;
         task=new Thread(()->{
             String failure=null;
-            try {IsoPicker.install(this,selected,flow);}
+            try {flow.run(this,selected);}
             catch(Exception problem){
-                if(flow.cancelled())failure="Setup paused. Choose the same ISO to resume.";
-                else if(problem.getClass()==IOException.class&&problem.getMessage()!=null)
+                if(flow.cancelled())failure="Setup paused. Select the same ISO or choose Build game to resume.";
+                else if(problem.getClass()==IOException.class&&problem.getMessage()!=null&&problem.getMessage().length()<=220)
                     failure=problem.getMessage();
-                else failure="Setup could not finish. Select the same ISO to retry.";
+                else failure="Setup could not finish. Check storage and resume from the main menu.";
             }
             final String error=failure;
             runOnUiThread(()->{
                 if(transfer!=flow||!alive())return;
+                menu.setKeepScreenOn(false);
                 transfer=null;task=null;
-                if(error!=null){canImport=true;detail=error;notice("Game setup",detail);}
+                if(error!=null){startedAt=0;recheckAfterPicker=true;detail=error;notice("Game setup",detail);}
                 else prepare();
             });
-        },"Import SD game");
+        },"Prepare game");
         task.start();redraw();
     }
     @Override protected void onActivityResult(int request,int result,Intent data){

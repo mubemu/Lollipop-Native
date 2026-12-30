@@ -17,7 +17,6 @@ import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import java.util.Locale;
 
 /** The field and print artwork use a static display list. Only the transparent
  * contact layer needs a redraw when the player's surroundings change. */
@@ -455,19 +454,13 @@ final class RadarView extends FrameLayout {
         path.cubicTo(141, 152, 194, 129, 187, 81);
         path.cubicTo(171, 5, 170, -91, 106, -91);
         path.close();
-        line(INK, 30);
+        line(0xffff85ad, 13);
         c.drawPath(path, ink);
-        fill(PAPER);
-        c.drawPath(path, ink);
-        line(INK, 27);
+        line(0xffff85ad, 15);
         c.drawLine(-116, -14, -54, -14, ink);
         c.drawLine(-85, -45, -85, 17, ink);
-        circle(c, 66, 2, 24, INK);
-        circle(c, 66, 2, 15, PINK);
-        circle(c, 106, -34, 24, INK);
-        circle(c, 106, -34, 15, YELLOW);
-        line(CHERRY, 9);
-        c.drawLine(-9, 29, 9, 29, ink);
+        circle(c, 66, 2, 13, 0xffff85ad);
+        circle(c, 106, -34, 13, 0xffff85ad);
     }
 
     private void arrow(Canvas c, float at, float size) {
@@ -491,30 +484,8 @@ final class RadarView extends FrameLayout {
 
     private void illustration(Canvas c) {
         c.save();
-        c.translate(0, -106);
-        c.rotate(-8);
-        float end = width * .6f;
-        fill(CHERRY);
-        c.drawRect(-end, -152, end, 142, ink);
-        fill(PINK);
-        c.drawRect(-end, -188, end, -164, ink);
-        c.drawRect(-end, 154, end, 162, ink);
-        for (int i = -7; i <= 6; i++) {
-            float x = end;
-            for (int j = 0; j < 17; j++) {
-                x -= 23;
-                float offset = (i & 1) * 11;
-                float r = 2 + j * .38f;
-                circle(c, x + offset, i * 21 + 5, r, 0x5b201620);
-                circle(c, -x + offset, i * 21 + 5, r, 0x5b201620);
-            }
-        }
-        circle(c, 0, 0, 222, INK);
-        circle(c, 0, 0, 208, PINK);
-        circle(c, 0, 0, 197, INK);
-        star(c, 292, -118, 76, PAPER);
-        star(c, 363, -70, 29, YELLOW);
-        star(c, -292, 66, 63, YELLOW);
+        c.translate(0, -94);
+        c.scale(.54f,.54f);
         switch (scene) {
             case MENU:
                 c.scale(1.27f, 1.27f);
@@ -522,30 +493,29 @@ final class RadarView extends FrameLayout {
                 gamepad(c);
                 break;
             case PREPARING:
-                circle(c, 0, 0, 153, PAPER);
-                line(SOFT, 6);
-                for (int r = 72; r < 142; r += 18) c.drawCircle(0, 0, r, ink);
-                circle(c, 0, 0, 74, PINK);
-                circle(c, 0, 0, 35, INK);
-                star(c, -104, -55, 60, YELLOW);
+                line(0xffff85ad, 13);
+                c.drawCircle(0, 0, 138, ink);
+                c.drawCircle(0, 0, 34, ink);
+                line(0xffff85ad, 8);
+                c.drawArc(-106,-106,106,106,170,70,false,ink);
                 break;
             case PAUSED:
-                fill(PAPER);
+                fill(0xffff85ad);
                 c.drawRect(-88, -101, -25, 101, ink);
                 c.drawRect(25, -101, 88, 101, ink);
                 break;
             case SETTINGS:
-                line(PAPER, 14);
+                line(0xffff85ad, 14);
                 for (int i = -1; i <= 1; i++) {
                     c.drawLine(-103, i * 73, 103, i * 73, ink);
                     float cx = i == 0 ? 49 : -47 + i * 19;
                     circle(c, cx, i * 73, 31, INK);
-                    circle(c, cx, i * 73, 24, i == 0 ? YELLOW : PINK);
-                    line(PAPER, 14);
+                    circle(c, cx, i * 73, 24, 0xffff85ad);
+                    line(0xffff85ad, 14);
                 }
                 break;
             case EXIT:
-                line(PAPER, 31);
+                line(0xffff85ad, 17);
                 path.rewind();
                 path.moveTo(-93, -40);
                 path.lineTo(34, -40);
@@ -576,16 +546,13 @@ final class RadarView extends FrameLayout {
         c.scale(unit, unit);
         c.translate(width / 2, height / 2);
         c.clipRect(-width / 2, -height / 2, width / 2, height / 2);
-        float x = -width / 2 + 42, y = -height / 2 + 40;
-        box.set(x, y, x + 347, y + 57);
-        wordmark(c, box);
         if (live) {
             field(c);
         } else {
             illustration(c);
-            text(c, caption().toUpperCase(Locale.ROOT), 0, 258, Math.min(119, 104 * fontScale),
-                    width - 122, PAPER, heading, Paint.Align.CENTER);
-            text(c, detail(), 0, 330, Math.min(55, 43 * fontScale), width - 122, SOFT, body,
+            text(c, caption(), 0, 100, Math.min(68, 55 * fontScale),
+                    width - 130, 0xfffaf7fa, body, Paint.Align.CENTER);
+            text(c, detail(), 0, 169, Math.min(44, 36 * fontScale), width - 130, 0xffbfb9c5, body,
                     Paint.Align.CENTER);
         }
         c.restore();

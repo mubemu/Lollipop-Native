@@ -4,13 +4,13 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"app"))
-from package import PACKAGE,LIBS,HAL,HAL_SHA,ASSETS,inventory,release_assets,sha,check,verify_set
+from package import PACKAGE,LIBS,HAL,HAL_SHA,ASSETS,inventory,release_assets,sha,check,verify_set,TOOLS,SYSTEM,LEGACY_SHA,bundle
 
 def run(*argv):
     return subprocess.check_output(list(map(str,argv)),text=True,encoding="utf8",errors="replace",
         creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
 
-def inspect(apk,previous=None,sidecar=None):
+def inspect(apk,previous=None,receipt=None):
     sdk=Path(os.environ["ANDROID_HOME"])
     bt=sdk/"build-tools/36.0.0"
     java=Path(os.environ["JAVA_HOME"])/"bin/java.exe"
@@ -27,7 +27,7 @@ def inspect(apk,previous=None,sidecar=None):
     badging=run(bt/"aapt2.exe","dump","badging",apk)
     xml=run(bt/"aapt2.exe","dump","xmltree",apk,"--file","AndroidManifest.xml")
     resources=run(bt/"aapt2.exe","dump","resources",apk)
-    check("versionCode='100' versionName='1.0.0'" in badging and "application-label:'Lollipop Native'" in badging and
+    check("versionCode='110' versionName='1.1.0'" in badging and "application-label:'Lollipop Native'" in badging and
           "name='"+PACKAGE+"'" in badging and "minSdkVersion:'31'" in badging and "targetSdkVersion:'35'" in badging
           and "native-code: 'arm64-v8a'" in badging and "uses-permission" not in xml,"Unexpected manifest")
     for key,value in (("debuggable","false"),("allowBackup","false"),("extractNativeLibs","true"),("usesCleartextTraffic","false")):
@@ -43,7 +43,7 @@ def inspect(apk,previous=None,sidecar=None):
     check("E: monochrome" in themed and "E: foreground" in themed and "E: background" in themed,"Invalid adaptive icon")
     entries=inventory(apk,True)
     checks=release_assets()
-    report=dict(package=PACKAGE,version="1.0.0",versionCode=100,api=[31,35],permissions=[],abi="arm64-v8a",
+    report=dict(package=PACKAGE,version="1.1.0",versionCode=110,api=[31,35],permissions=[],abi="arm64-v8a",
         apk_bytes=apk.stat().st_size,apk_sha256=sha(apk),v3_signer_sha256=signed,same_cert_as_previous=bool(previous),
         landscape=True,debuggable=False,driver_sha256=HAL_SHA,entries=entries,objects={})
     with tempfile.TemporaryDirectory() as work, zipfile.ZipFile(apk) as z:
@@ -54,12 +54,17 @@ def inspect(apk,previous=None,sidecar=None):
             check(name in dex,"DEX missing "+name.decode())
         for mark in [b"engineTicks",b"driver-test.txt",b"qa-mask.txt",b"0.3.0-test",b"spinTest",b"candy.nativegame.bench"]:
             check(mark not in dex,"Obsolete launcher entry")
+        for key in (b"Select ISO",b"Build game",b"MobileBuilder",b"BuildSession",b"libllvm.so",b"librexglue_cli.so",LEGACY_SHA.encode()):
+            check(key in dex,"Missing on-device build class or pin")
+        for kit in bundle.ZIPS:
+            data=z.read(bundle.DATA+kit)
+            bundle.inspect_zip(data)
+            check(hashlib.sha256(data).hexdigest().encode() in dex,"Missing kit digest")
         files=[]
-        for name in LIBS+(HAL,):
+        for name in LIBS+TOOLS+(HAL,):
             path=Path(work)/name
             path.write_bytes(z.read(("assets/drivers/" if name==HAL else "lib/arm64-v8a/")+name))
             files.append(path)
-        if sidecar:files.append(sidecar)
         for path in files:
             info=run(bin_dir/"llvm-readelf.exe","-Whld",path)
             check("AArch64" in info and "ELF64" in info and "DYN (" in info and "RPATH" not in info and
@@ -68,6 +73,9 @@ def inspect(apk,previous=None,sidecar=None):
             check(loads and min(loads)>=16384,"Invalid alignment "+path.name)
             check(all("RWE" not in l for l in info.splitlines() if l.strip().startswith(("LOAD ","GNU_STACK"))),"W+X segment")
             deps=re.findall(r"Shared library: \[([^\]]+)\]",info)
+            if path.name in TOOLS:
+                check(set(deps)<=set(LIBS+TOOLS)|SYSTEM,"Unknown compiler dependency")
+                check(sha(path).encode() in dex,"Missing embedded tool digest")
             report["objects"][path.name]=dict(bytes=path.stat().st_size,sha256=sha(path),alignment=loads,needed=deps)
             if path.name==HAL or path.name=="librexruntime.so":
                 syms=run(bin_dir/"llvm-nm.exe","-D","--defined-only",path)
@@ -76,19 +84,18 @@ def inspect(apk,previous=None,sidecar=None):
                 else:
                     for fn in ["native_frames","generated_frames","lsfg_repair","lsfg_advanced","lsfg_status","lsfg_wanted","radar_read"]:
                         check("rex_thor_"+fn in public,"Missing runtime export "+fn)
-        if sidecar:
-            receipt=sidecar.parents[3]/"sideload.json"
-            verify_set(apk,receipt,sidecar)
-            check(sha(sidecar).encode() in dex,"Module and launcher pins differ")
+        if receipt:
+            verify_set(apk,receipt)
+            report["build_recipe"]=json.loads(receipt.read_text(encoding="utf-8"))["recipe"]
     return report
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("apk",type=Path)
     parser.add_argument("--previous",type=Path)
-    parser.add_argument("--sidecar",type=Path)
+    parser.add_argument("--receipt",type=Path)
     parser.add_argument("--report",type=Path)
     args=parser.parse_args()
-    result=inspect(args.apk,args.previous,args.sidecar)
+    result=inspect(args.apk,args.previous,args.receipt)
     if args.report:args.report.write_text(json.dumps(result,indent=2,sort_keys=True)+"\n",encoding="utf8")
     print("PASS",result["apk_sha256"],len(result["objects"]),"ARM64 ELFs",len(result["entries"]),"APK payload entries")

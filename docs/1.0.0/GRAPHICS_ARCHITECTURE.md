@@ -14,7 +14,7 @@ This review covers the graphics translation source, its Vulkan backend, and thei
 
 ## Source and reproduction
 
-The [bootstrap script](fable-port/tools/bootstrap.py) pins Himdo's ReXGlue fork at `cc5f03dd0488720a0f277412d7c36b63964d5b18` and the FableDroid Android patch at revision `c10d5f4bb466e25b90b4f957496bf2c35a1eeebe`. It applies the Android patch, [system Vulkan changes](fable-port/runtime/system-vulkan.patch), then the [application SDK patch](fable-port/runtime/thor.patch). The SDK keeps its Xenia and Tom Clay notices. The FableDroid material carries Himdo's licence. Existing source-file notices remain in place.
+The [bootstrap script](https://github.com/mubemu/Lollipop-Native/blob/0e7bdbd3ae6bc7b8a0466525bd4d0bcb16c5fb46/fable-port/tools/bootstrap.py) pins Himdo's ReXGlue fork at `cc5f03dd0488720a0f277412d7c36b63964d5b18` and the FableDroid Android patch at revision `c10d5f4bb466e25b90b4f957496bf2c35a1eeebe`. It applies the Android patch, [system Vulkan changes](https://github.com/mubemu/Lollipop-Native/blob/0e7bdbd3ae6bc7b8a0466525bd4d0bcb16c5fb46/fable-port/runtime/system-vulkan.patch), then the [application SDK patch](https://github.com/mubemu/Lollipop-Native/blob/0e7bdbd3ae6bc7b8a0466525bd4d0bcb16c5fb46/fable-port/runtime/thor.patch). The SDK keeps its Xenia and Tom Clay notices. The FableDroid material carries Himdo's licence. Existing source-file notices remain in place.
 
 Paths in the following table refer to the reconstructed SDK unless the row identifies Mesa. The numbers identify responsibilities. Frame generation takes place inside the presentation path before the final queue present.
 
@@ -109,7 +109,7 @@ The comparison work adds CPU reads on some changed inputs. State transitions can
 | Exclusions | The patch contains 49 modified and 135 new textual paths relative to the baseline. It preserves the SDK-owned `thirdparty/CMakeLists.txt` hook for libadrenotools and source includes required by the renderer. Dependency trees, game code, compiled libraries, build outputs and three unreferenced local QA headers are excluded. |
 | Runtime | Unverified by instruction. The release package and link checks are recorded separately. |
 
-The original patch SHA-256 was `c48d6850b0421aeb5bc35bca17c02d053cd5a9778049b39f6d78e4445735fa7c`. The regenerated [runtime patch](fable-port/runtime/thor.patch) is 1,473,482 bytes with SHA-256 `0b7a00e165b4434892688ff64a371ccd6004e1a6c6985d0694dd05d0c060ad2d`. It includes SDK integration changes from the other components of this release.
+The original patch SHA-256 was `c48d6850b0421aeb5bc35bca17c02d053cd5a9778049b39f6d78e4445735fa7c`. The regenerated [runtime patch](https://github.com/mubemu/Lollipop-Native/blob/0e7bdbd3ae6bc7b8a0466525bd4d0bcb16c5fb46/fable-port/runtime/thor.patch) is 1,473,482 bytes with SHA-256 `0b7a00e165b4434892688ff64a371ccd6004e1a6c6985d0694dd05d0c060ad2d`. It includes SDK integration changes from the other components of this release.
 
 ### Source accounting
 

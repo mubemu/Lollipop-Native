@@ -111,7 +111,7 @@ public final class GameActivity extends SDLActivity {
         if(volume==null)throw new IOException("Start from Lollipop Native.");
         Card card=Card.select(this,volume);
         session=SessionFiles.claim(card.privateRoot(this),getCacheDir().toPath(),card.root,card.volume,
-                getIntent().getStringExtra("ticket"),Card.BUILD,getIntent().getBooleanExtra("localSave",true));
+                getIntent().getStringExtra("ticket"),card.identity(this),getIntent().getBooleanExtra("localSave",true));
         Os.setenv("REX_ANDROID_STORAGE_DIR",session.user.toString(),true);
         Os.setenv("SDL_ANDROID_BLOCK_ON_PAUSE","0",true);
         Os.setenv("SDL_ORIENTATIONS","LandscapeLeft",true);

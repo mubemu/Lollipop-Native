@@ -31,8 +31,11 @@ final class Card {
             SessionFiles.check(selected==null,"Leave only the game microSD card mounted.");
             selected=new Card(dir.getCanonicalFile().toPath(),uuid);
         }
-        SessionFiles.check(selected!=null,"Insert the prepared microSD card.");
+        SessionFiles.check(selected!=null,"Insert the microSD card that holds your Xbox 360 ISO.");
         return new Card(SessionFiles.card(selected.root),selected.volume);
+    }
+    SessionFiles.Identity identity(Context context)throws IOException{
+        return BuildReceipt.read(privateRoot(context),volume,BuildInfo.RECIPE,BUILD);
     }
     Path privateRoot(Context context){return context.getNoBackupFilesDir().toPath();}
 }

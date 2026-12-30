@@ -4,29 +4,21 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import static io.candy.fableport.Brand.*;
 
-/** Printing plates for the landscape cover, section dividers and menu pictograms. */
+/** Shared drawing for the launcher and its controller prompts. */
 final class MenuArt {
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-    final Typeface display,script,body;
-    private final RectF box=new RectF();
-    private final Path path=new Path(),dots=new Path(),fade=new Path();
+    final Typeface display,body;
+    private final Path path=new Path();
+    static final int PANEL=0xff211e25, CANVAS=0xfffcfaf9, LABEL=0xff29242d, MUTED=0xffc6bec9;
+    static final int ACCENT=0xffff80aa, SELECTION=0xffffe5ee, EMPHASIS=0xffa1134e;
 
     MenuArt(Context c){
-        display=Brand.display(c);body=Brand.body(c);script=Brand.lettering(c);
+        display=Brand.display(c);body=Brand.body(c);
         p.setStrokeJoin(Paint.Join.ROUND);
         p.setStrokeCap(Paint.Cap.ROUND);
-        for(int row=0;row<66;row++){
-            float y=row*11;
-            for(float x=(row%2)*5.5f;x<700;x+=11){
-                float factor=(float)Math.min(1,Math.max(0,Math.abs(y-300+x*.32f)/256-.17f));
-                if(factor>.12f)dots.addCircle(x,y,3.85f*factor,Path.Direction.CW);
-                if(y>420&&x<535)fade.addCircle(x,y,Math.min(3.9f,(y-420)*.015f),Path.Direction.CW);
-            }
-        }
     }
     Paint fill(int color){p.setStyle(Paint.Style.FILL);p.setColor(color);return p;}
     Paint line(int color,float width){
@@ -53,62 +45,9 @@ final class MenuArt {
         p.setTypeface(font);p.setTextSize(size);
         text(c,s,font,size,x-Math.min(p.measureText(s),cap),baseline,cap,color);
     }
-    void spark(Canvas c,float x,float y,float radius,float angle,int color){
-        c.save();c.translate(x,y);c.rotate(angle);c.scale(radius,radius);
-        polygon(c,INK,0,-1,.25f,-.25f,.88f,0,.24f,.24f,0,1,-.24f,.26f,-.88f,0,-.23f,-.25f);
-        c.scale(.64f,.64f);
-        polygon(c,color,0,-1,.25f,-.25f,.88f,0,.24f,.24f,0,1,-.24f,.26f,-.88f,0,-.23f,-.25f);
-        c.restore();
-    }
-    void cover(Canvas c){
-        // The raspberry plate bleeds off the edge. The ink keyline masks the screen join.
-        polygon(c,INK,-600,-300,696,-300,540,720,-600,720);
-        polygon(c,PINK,-600,-300,682,-300,526,720,-600,720);
-        c.save();
-        path.rewind();path.moveTo(-500,-250);path.lineTo(674,-250);path.lineTo(526,720);
-        path.lineTo(-500,720);path.close();c.clipPath(path);
-        for(int i=0;i<18;i++){
-            c.save();c.rotate(20*i+3,302,317);
-            polygon(c,0xffff6290,302,317,243,-350,402,-350);c.restore();
-        }
-        c.drawPath(dots,fill(0x6da40b39));
-        polygon(c,YELLOW,-32,146,167,234,116,239,217,319,-36,243,39,234);
-        polygon(c,YELLOW,461,263,541,172,528,205,663,114,612,211,534,241,552,216);
-        c.restore();
-        c.save();c.rotate(-10,296,220);
-        box.set(130,34,464,451);
-        Brand.symbol(c,box);c.restore();
-        spark(c,123,150,38,-9,YELLOW);spark(c,155,101,17,8,PAPER);
-        spark(c,481,94,34,10,PAPER);spark(c,498,144,15,7,YELLOW);
-        c.save();c.rotate(-8,292,371);
-        // Stacked lettering is outlined as a single die-cut sticker.
-        p.setTypeface(script);
-        for(int layer=0;layer<5;layer++){
-            float shift=layer==0?13:layer==1?0:layer==2?8:0;
-            for(int i=0;i<2;i++){
-                String word=i==0?"LOLLIPOP":"NATIVE";
-                p.setTextSize(150);
-                p.setTextSize(150*(i==0?498f:395f)/p.measureText(word));
-                if(layer==0)line(INK,31);
-                if(layer==1)line(PAPER,31);
-                if(layer==2)line(INK,20);
-                if(layer==3)line(INK,17);
-                if(layer==4)fill(i==0?PAPER:YELLOW);
-                c.drawText(word,(i==0?42:83)+(layer==0?5:0),(i==0?370:479)+shift,p);
-            }
-        }
-        c.restore();
-        spark(c,495,449,35,8,YELLOW);spark(c,68,448,21,-8,PAPER);
-    }
     void section(Canvas c){
-        polygon(c,CHERRY,-600,-300,569,-300,435,720,-600,720);
-        polygon(c,PINK,-600,-300,565,-300,430,720,-600,720);
-        polygon(c,INK,-600,-300,547,-300,414,720,-600,720);
-        c.drawPath(fade,fill(0x20ff3976));
-        box.set(44,35,94,96);Brand.symbol(c,box);
-        text(c,"LOLLIPOP NATIVE",script,30,104,75,295,PAPER);
-        polygon(c,PINK,52,123,119,123,113,133,46,133);
-        polygon(c,YELLOW,125,123,149,123,143,133,119,133);
+        c.drawRect(-2048,-1024,486,1536,fill(PANEL));
+        text(c,"Lollipop Native",body,26,56,76,360,0xffeee9ef);
     }
     void glyph(Canvas c,int id,float x,float y,float size,int color){
         c.save();c.translate(x,y);c.scale(size/32,size/32);

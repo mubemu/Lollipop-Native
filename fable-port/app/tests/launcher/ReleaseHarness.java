@@ -168,12 +168,19 @@ public final class ReleaseHarness {
         app.choose(3,1);app.choose(2,1);
         app.onActivityResult(43,0,null);assertEquals("SAVES",model().id);
     }
+    @Test public void buildInstalledGame()throws Exception{
+        launch(Fixture.State.BUILD);assertEquals("Build game",model().rows.get(0).name);
+        shot("build");app.choose(0,1);settle();
+        assertEquals("Play game",model().rows.get(0).name);
+        assertFalse(menu.getKeepScreenOn());assertEquals(1,Fixture.installs);
+    }
     @Test public void storage()throws Exception{
         launch(Fixture.State.REMOVED);shot("error");app.back();assertTrue(model().cover);
-        Fixture.state=Fixture.State.EMPTY;app.choose(0,1);settle();shot("setup");
+        Fixture.state=Fixture.State.EMPTY;app.choose(0,1);settle();shot("setup");assertEquals("Select ISO",model().rows.get(0).name);
         app.choose(0,1);app.onActivityResult(42,-1,new Intent().setData(android.net.Uri.parse("content://fake/disc")));
         for(int i=0;i<100&&!Fixture.progressPosted;i++)Thread.sleep(5);
-        shadowOf(Looper.getMainLooper()).idle();shot("install");app.back();settle();
+        shadowOf(Looper.getMainLooper()).idle();shot("install");assertTrue(menu.getKeepScreenOn());app.back();settle();
+        assertFalse(menu.getKeepScreenOn());app.back();settle();assertEquals("Select ISO",model().rows.get(0).name);
         assertEquals(1,Fixture.installs);
     }
     private SaveTransfer save(int n)throws Exception{

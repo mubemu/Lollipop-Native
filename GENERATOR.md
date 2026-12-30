@@ -1,67 +1,34 @@
-# Rebuild the game module on Windows
+# On-device build
 
-Run these PowerShell commands from a fresh checkout containing `source`, `fable-port` and `thor-native`. Use a short local path and preserve LF line endings. Stop at the first failed command. The PC builds the ARM64 module from your own supported disc image. The Android installer prepares game data on the card.
+See the [player guide](docs/guide.md) for installation or [Building the Android app](BUILDING.md) for packaging the tools.
 
-## Tools
+The APK contains the Android ARM64 translator, Clang and LLD 19.1.7, headers and the runtime bridge. The player provides the disc. Setup can run offline. No prebuilt game module is downloaded.
 
-Use Windows x64, Python 3.11 or newer, Git, curl, CMake, Ninja and a JDK 17 installation. Set `JAVA_HOME`, `ANDROID_HOME` and `ANDROID_NDK_ROOT` to the JDK, Android SDK and NDK r29 directories. Install Android platform 35 and Build Tools 36.0.0 for packaging.
+## From ISO to Play game
 
-| Variable | Required input |
-| --- | --- |
-| `REXWIN_ZIP` | The original [ReXGlue 0.11.0 Windows x64 ZIP](https://github.com/rexglue/rexglue-sdk/releases/download/v0.11.0/rexglue-sdk-0.11.0-win-amd64.zip). The builder checks the archive digest before extracting it. |
-| `LLVM_BIN` | The [LLVM 23.1.4](https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.4) Windows x86-64 directory containing `clang-cl.exe` and `lld-link.exe`. |
-| `XWIN_ROOT` | A licensed [xwin](https://github.com/Jake-Shadle/xwin/tree/0.10.0) Windows sysroot with one version each under `VC/Tools/MSVC`, `Windows Kits/10/Include` and `Windows Kits/10/Lib`. The reviewed versions are 14.44.17.14 and 10.0.26100. Preserve Microsoft x64 directory names. |
-| `LOLLIPOP_ISO` | Absolute path to your supported USA or Europe Xbox 360 disc image. The importer verifies size and executable identity. |
+1. The Android picker opens the selected image read-only. The importer checks its layout and locates the executable. It checks the executable digest before starting translation.
+2. The importer verifies the whole image and prepares the game data on the same microSD card. Translation can run alongside this work. Each copied file is read back and checked before the folder becomes active.
+3. The translator produces C++ in app-private storage. The installer checks the translated files and prepares a shared precompiled header.
+4. Clang compiles 215 translated units, an initialization unit and a streaming guard. The Android process adjusts concurrency from one to five jobs based on memory, power and thermal status. The compiler uses `-O2`.
+5. LLD links a private ARM64 module. The installer checks its ELF layout, dependencies, exports, imports and load alignment. Both the data import and the compiled module must pass before the app records a successful install.
+6. The app writes the resulting module to the game card, records its identity privately and stages a checked copy for loading. The volume, build recipe and executable identity must match. A recognized legacy 1.0.0 module remains supported.
 
-## Build and verify the desktop generator
+## Resume
 
-```powershell
-$cli = 'local/cli-next/reviewed'
-python -B source/desktop_generator/build_generator.py --source source --archive $env:REXWIN_ZIP --llvm $env:LLVM_BIN --xwin $env:XWIN_ROOT --out $cli --jobs 2
-python -B source/desktop_generator/test_identity.py "$cli/bin/rexglue.exe"
-```
+Setup retains completed translation and object files while removing temporary compiler inputs. It checks the build recipe and file digests before reusing prior work. A version change affecting tool binaries, flags, runtime or build logic invalidates the old recipe. Updating the UI alone does not require recompilation.
 
-The output directory must be new. Keep its `bin` directory limited to the reviewed executable and 20 DLLs. The identity check reads their bytes. Launching the generator in place can add logs that invalidate the inventory. The title builder stages a temporary copy.
+An installed game's directory names, relative file names, lengths and executable digest are checked before it can be used for a new build. This quick check does not repeat the whole ISO and asset verification performed during import.
 
-The stock executable in the ZIP cannot substitute for the integrated build. If verification fails, compare the build record with `source/desktop_generator/provenance.json`, including compiler and linker hashes. Preserve the identity checks. Matching source files alone cannot guarantee a byte-identical executable on a different toolchain.
+## Measuring setup
 
-## Build the Android runtime and title
+For a clean timing, start with a fresh installation in an isolated test profile and a supported ISO. Log the device, card, Android build and free space. Measure from returning the selection to the launcher through **Play game** becoming available. **Settings → Game storage** shows the latest session time. A resumed build and an upgrade that reused a previous module are separate cases.
 
-The SDK bootstrap applies patches from a subdirectory. Limit Git discovery to that directory for this step so a parent checkout cannot cause Git to skip the patches. The commands restore the previous shell value.
+The target is under 15 minutes on the AYN Thor. That time is unverified. A desktop cross-build and isolated AArch64 tool tests do not establish handheld speed or game performance.
 
-```powershell
-$previousCeiling = $env:GIT_CEILING_DIRECTORIES
-try {
-    $env:GIT_CEILING_DIRECTORIES = (Get-Location).Path
-    python -B fable-port/tools/bootstrap.py
-    if ($LASTEXITCODE) { throw 'SDK preparation failed' }
-} finally {
-    $env:GIT_CEILING_DIRECTORIES = $previousCeiling
-}
-if (-not (Test-Path -LiteralPath 'fable-port/sdk/include/rex/graphics/vulkan/thor_pipe_store.h')) {
-    throw 'The release SDK patch is missing'
-}
-python -B thor-native/src/interpolation/prepare.py
-python -B fable-port/title/probes/lsfg/cache_review/check.py --build-only
-python -B fable-port/tools/configure.py
-cmake --build fable-port/build --parallel 2 --target rexruntime rexgpu-xenos SDL3-shared spdlog fmt main_hook hook_impl file_redirect_hook gsl_alloc_hook
+## Components
 
-$tag = 'f100'
-python -B fable-port/title/generate.py $tag --iso $env:LOLLIPOP_ISO
-python -B fable-port/title/adapt.py $tag
-python -B fable-port/title/arm64.py $tag --jobs 2
-python -B fable-port/bridge/build_bridge.py --tag $tag
-python -B fable-port/tools/libraries.py $tag
-```
-
-Use a fresh tag for each title build. The linked file is `fable-port/bridge/out/f100/liblollipop.so`. The reference build recorded 216 Android compilation units, 51,102 local functions and 283 runtime imports. See [the interpolation build guide](LSFG_BUILD.md) for the separate LSFG dependency.
-
-## Pair the APK and card files
-
-Set `MUBEMU_ZIP` to the reviewed MubEmu Turnip 360 archive. Set `LOLLIPOP_KEYDIR` to your private signing directory containing `owner.p12` and `local-build.pass`. For an update, preserve the signing identity and use an appropriate increasing version code. The example uses 100 for a fresh installation.
-
-```powershell
-python -B fable-port/tools/package_signed.py $tag 100
-```
-
-The output under `fable-port/private/f100` contains `LollipopNative.apk`, `sideload.json` and `SD-card/LollipopNative/arm64/liblollipop.so`. The APK checks its matching module by size and digest. The destination on microSD is `Android/data/io.candy.fableport/files/LollipopNative/arm64/liblollipop.so`. Keep the APK and module paired. Keep game data, generated code, the module and signing material out of the public source tree.
+- [Android compiler package](fable-port/ondevice/toolchain/README.md)
+- [Translator sources and notices](fable-port/ondevice/generator/SOURCE.md)
+- [Linking and ABI checks](fable-port/ondevice/link/README.md)
+- [Installer coordinator](fable-port/ondevice/java/io/candy/fableport/BuildSession.java)
+- [Publication and resume checks](fable-port/app/src/io/candy/fableport/BuildReceipt.java)
